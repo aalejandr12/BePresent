@@ -134,6 +134,18 @@
   .action-btn-glow:hover { transform: translateY(-2px) scale(1.06); }
   .action-btn-glow:active { box-shadow: inset 0 2px 12px rgba(0,0,0,0.4), 0 0 25px rgba(19,127,236,0.4); }
 
+  /* Pulse effect para el indicador de estado */
+  @keyframes pulseIndicator {
+    0% { box-shadow: 0 0 0 0 var(--pulse-color, rgba(16, 185, 129, 0.7)); }
+    50% { box-shadow: 0 0 0 10px var(--pulse-color-transparent, rgba(16, 185, 129, 0)); }
+    100% { box-shadow: 0 0 0 0 var(--pulse-color, rgba(16, 185, 129, 0.7)); }
+  }
+  .pulse-indicator {
+    --pulse-color: rgba(16, 185, 129, 0.7);
+    --pulse-color-transparent: rgba(16, 185, 129, 0);
+    animation: pulseIndicator 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
   /* Toast notifications */
   @keyframes toastIn { 
     from { opacity:0; transform: translate(-50%, 8px) scale(.98);} 
@@ -178,9 +190,9 @@
 <div class="w-full max-w-4xl mx-auto flex items-center justify-center">
 <div class="w-full stagger">
 <div class="text-center mb-12">
-<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold mb-6 tracking-wider uppercase border border-emerald-500/20">
+<div class="pulse-indicator inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold mb-6 tracking-wider uppercase border border-emerald-500/20">
 <span class="size-2 bg-emerald-500 rounded-full animate-pulse"></span>
-                En turno
+<span class="status-text">En turno</span>
             </div>
 <h1 id="greeting" class="text-4xl font-extrabold tracking-tight mb-2 bg-clip-text text-transparent bg-gradient-to-b from-slate-900 to-slate-600 dark:from-white dark:to-slate-400">
                 Buenos días, Nombre
@@ -210,25 +222,25 @@
 </div>
 </div>
 <div class="grid grid-cols-2 md:grid-cols-4 gap-6">
-<button type="button" class="action-btn action-btn-inactive">
+<button id="btn-entrada" type="button" class="action-btn action-btn-inactive" data-action="entrada">
 <span class="material-symbols-outlined text-4xl mb-3">login</span>
 <span class="font-bold text-sm">Entrada</span>
-<p class="text-[10px] mt-2 font-medium opacity-60">08:30 AM</p>
+<p id="status-entrada" data-slot="entrada" class="text-[10px] mt-2 font-medium opacity-60">—</p>
 </button>
-<button type="button" class="action-btn border-primary/40 dark:border-primary/30 bg-transparent hover:bg-primary/5 text-slate-700 dark:text-slate-200 group">
+<button id="btn-salida-comer" type="button" class="action-btn border-primary/40 dark:border-primary/30 bg-transparent hover:bg-primary/5 text-slate-700 dark:text-slate-200 group" data-action="salidaComer">
 <span class="material-symbols-outlined text-4xl mb-3 text-primary">restaurant</span>
 <span class="font-bold text-sm">Salida a Comer</span>
-<p class="text-[10px] mt-2 font-medium text-slate-400">Pendiente</p>
+<p id="status-salida-comer" data-slot="salidaComer" class="text-[10px] mt-2 font-medium text-slate-400">—</p>
 </button>
-<button type="button" class="action-btn border-primary/40 dark:border-primary/30 bg-transparent hover:bg-primary/5 text-slate-700 dark:text-slate-200 group">
+<button id="btn-regreso-comer" type="button" class="action-btn border-primary/40 dark:border-primary/30 bg-transparent hover:bg-primary/5 text-slate-700 dark:text-slate-200 group" data-action="regresoComer">
 <span class="material-symbols-outlined text-4xl mb-3 text-primary">assignment_return</span>
 <span class="font-bold text-sm">Regreso de Comer</span>
-<p class="text-[10px] mt-2 font-medium text-slate-400">Pendiente</p>
+<p id="status-regreso-comer" data-slot="regresoComer" class="text-[10px] mt-2 font-medium text-slate-400">—</p>
 </button>
-<button type="button" class="action-btn action-btn-glow group">
+<button id="btn-salida" type="button" class="action-btn action-btn-glow group" data-action="salida">
 <span class="material-symbols-outlined text-4xl mb-3">logout</span>
 <span class="font-bold text-sm">Salida</span>
-<p class="text-[10px] mt-2 font-medium text-white/70 tracking-wide uppercase">Finalizar Jornada</p>
+<p id="status-salida" data-slot="salida" class="text-[10px] mt-2 font-medium text-white/70 tracking-wide uppercase">—</p>
 </button>
 </div>
 <div class="mt-16 pt-8 border-t border-slate-200 dark:border-slate-800/60 flex justify-between items-center text-slate-500 dark:text-slate-500">
@@ -265,27 +277,67 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
     import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js";
 
-    // Reloj, saludo y login con Firebase (Google)
+    // ====================================================================
+    // MÓDULO: Reloj, Saludo y Autenticación Firebase (Google)
+    // ====================================================================
     (() => {
+        // === REFERENCIAS A ELEMENTOS DEL DOM ===
+        // Reloj digital (horas, minutos, segundos)
         const hourEl = document.getElementById('clock-hours');
         const minuteEl = document.getElementById('clock-minutes');
         const secondEl = document.getElementById('clock-seconds');
+        
+        // Saludo dinámico y fecha
         const greetingEl = document.getElementById('greeting');
         const dateEl = document.getElementById('current-date');
+        
+        // Hora de entrada y perfil de usuario
         const startTimeEl = document.getElementById('start-time');
         const userNameEl = document.getElementById('user-name');
         const userRoleEl = document.getElementById('user-role');
         const userAvatarEl = document.getElementById('user-avatar');
+        
+        // Vistas SPA (Single Page Application): alterna entre login y dashboard
         const loginView = document.getElementById('view-login');
         const dashboardView = document.getElementById('view-dashboard');
+        
+        // Botones de autenticación Firebase Google
         const googleLoginBtn = document.getElementById('google-login-btn');
         const logoutBtn = document.getElementById('logout-btn');
 
-        // Nombre base; reemplázalo tras el login con updateUserGreeting('Nombre Real')
-        let currentUserName = 'Nombre';
+        // === VARIABLES DE ESTADO ===
+        let currentUserName = 'Nombre'; // Se actualiza al hacer login
 
+        // === FUNCIONES UTILIDAD ===
+        /**
+         * Capitaliza la primera letra de un string
+         * @param {string} str - Texto a procesar
+         * @returns {string} - Texto con primer carácter en mayúscula
+         */
         const capitalize = (str) => str.charAt(0).toUpperCase() + str.slice(1);
 
+        /**
+         * Formatea una fecha al formato DD/MM/YYYY HH:MM:SS
+         * @param {Date} date - Objeto Date
+         * @returns {string} - Fecha formateada
+         */
+        const formatFechaHora = (date) => {
+            const dia = String(date.getDate()).padStart(2, '0');
+            const mes = String(date.getMonth() + 1).padStart(2, '0');
+            const anio = date.getFullYear();
+            const horas = String(date.getHours()).padStart(2, '0');
+            const minutos = String(date.getMinutes()).padStart(2, '0');
+            const segundos = String(date.getSeconds()).padStart(2, '0');
+            return `${dia}/${mes}/${anio} ${horas}:${minutos}:${segundos}`;
+        };
+
+        // === SISTEMA DE NOTIFICACIONES (TOAST) ===
+        /**
+         * Muestra un toast (notificación) en la esquina inferior de la pantalla
+         * @param {string} msg - Mensaje a mostrar
+         * @param {string} icon - Icono Material Symbols (default: 'info')
+         * @param {number} ms - Duración en milisegundos (default: 2600)
+         */
         const showToast = (msg, icon = 'info', ms = 2600) => {
             const toast = document.getElementById('toast');
             const text = document.getElementById('toast-text');
@@ -305,6 +357,11 @@
             }, ms);
         };
 
+        // === CONTROL DE ESTADO DEL BOTÓN LOGIN ===
+        /**
+         * Cambia el estado del botón Google Login entre cargando/normal
+         * @param {boolean} loading - true para estado cargando, false para normal
+         */
         const setLoginLoading = (loading) => {
             googleLoginBtn?.toggleAttribute('disabled', loading);
             googleLoginBtn?.classList.toggle('opacity-80', loading);
@@ -314,6 +371,12 @@
             const txt = document.getElementById('google-login-text');
             if (txt) txt.textContent = loading ? 'Abriendo Google…' : 'Continuar con Google';
         };
+        // === FUNCIONES DE FECHA Y HORA ===
+        /**
+         * Formatea una fecha al locale español (Ej: "martes, 14 de enero")
+         * @param {Date} date - Objeto Date a formatear
+         * @returns {string} - Fecha formateada en español
+         */
         const formatDate = (date) => {
             const formatted = date.toLocaleDateString('es-ES', {
                 weekday: 'long',
@@ -323,25 +386,42 @@
             return capitalize(formatted);
         };
 
+        /**
+         * Retorna el prefijo del saludo según la hora del día
+         * @param {number} hours - Horas (0-23)
+         * @returns {string} - "Buenos días" | "Buenas tardes" | "Buenas noches"
+         */
         const getGreetingPrefix = (hours) => {
             if (hours < 12) return 'Buenos días';
             if (hours < 19) return 'Buenas tardes';
             return 'Buenas noches';
         };
 
+        /**
+         * Actualiza el saludo en la interfaz con el prefijo y nombre
+         * @param {Date} now - Fecha/hora actual
+         */
         const renderGreeting = (now) => {
             const prefix = getGreetingPrefix(now.getHours());
             greetingEl.textContent = `${prefix}, ${currentUserName}`;
         };
 
-        let lastH = null, lastM = null, lastS = null;
+        // === SISTEMA DE RELOJ EN TIEMPO REAL ===
+        let lastH = null, lastM = null, lastS = null; // Último valor mostrado (para detectar cambios)
 
+        /**
+         * Anima el cambio de un dígito del reloj (efecto "tick")
+         * Remueve y re-aplica la clase tick para reiniciar la animación CSS
+         * @param {HTMLElement} el - Elemento span del dígito
+         * @param {string} newVal - Nuevo valor
+         * @param {string} oldVal - Valor anterior
+         */
         const tickIfChanged = (el, newVal, oldVal) => {
             if (newVal !== oldVal) {
                 const box = el.closest('.clock-digit');
                 if (box) {
                     box.classList.remove('tick');
-                    void box.offsetWidth;
+                    void box.offsetWidth; // Fuerza reflow para reiniciar animación
                     box.classList.add('tick');
                     // Reiniciar animación del span interno
                     const span = box.querySelector('span');
@@ -354,6 +434,10 @@
             }
         };
 
+        /**
+         * Actualiza el reloj digital (HH:MM:SS) con sincronización precisa
+         * Evita drift (desvío) de tiempo usando setTimeout con cálculo de ms
+         */
         const updateClock = () => {
             const now = new Date();
             const h = String(now.getHours()).padStart(2, '0');
@@ -395,6 +479,208 @@
             }
         };
 
+        const statusEls = {
+            entrada: document.querySelector('[data-slot="entrada"]'),
+            salidaComer: document.querySelector('[data-slot="salidaComer"]'),
+            regresoComer: document.querySelector('[data-slot="regresoComer"]'),
+            salida: document.querySelector('[data-slot="salida"]'),
+        };
+
+        const actionButtons = {
+            entrada: document.getElementById('btn-entrada'),
+            salidaComer: document.getElementById('btn-salida-comer'),
+            regresoComer: document.getElementById('btn-regreso-comer'),
+            salida: document.getElementById('btn-salida'),
+        };
+
+        /**
+         * Actualiza el indicador de estado ("En turno") según el paso actual
+         * @param {number} paso - 0=pendiente, 1=en turno, 2=almuerzo, 3=trabajando, 4=finalizado
+         */
+        const updateStatusIndicator = (paso) => {
+            const indicator = document.querySelector('.text-center.mb-12 .pulse-indicator');
+            const dot = indicator?.querySelector('.size-2');
+            
+            const estados = {
+                0: { texto: 'Pendiente entrada', bg: 'bg-amber-500/10', text: 'text-amber-600 dark:text-amber-400', border: 'border-amber-500/20', dot: 'bg-amber-500' },
+                1: { texto: 'En turno', bg: 'bg-emerald-500/10', text: 'text-emerald-600 dark:text-emerald-400', border: 'border-emerald-500/20', dot: 'bg-emerald-500' },
+                2: { texto: 'En almuerzo', bg: 'bg-blue-500/10', text: 'text-blue-600 dark:text-blue-400', border: 'border-blue-500/20', dot: 'bg-blue-500' },
+                3: { texto: 'En turno', bg: 'bg-emerald-500/10', text: 'text-emerald-600 dark:text-emerald-400', border: 'border-emerald-500/20', dot: 'bg-emerald-500' },
+                4: { texto: 'Jornada finalizada', bg: 'bg-slate-500/10', text: 'text-slate-600 dark:text-slate-400', border: 'border-slate-500/20', dot: 'bg-slate-500' }
+            };
+
+            const estado = estados[paso] || estados[0];
+
+            // Colores para el efecto pulse
+            const pulseColors = {
+                0: { opaque: 'rgba(217, 119, 6, 0.7)', transparent: 'rgba(217, 119, 6, 0)' },      // Ámbar
+                1: { opaque: 'rgba(16, 185, 129, 0.7)', transparent: 'rgba(16, 185, 129, 0)' },     // Verde
+                2: { opaque: 'rgba(59, 130, 246, 0.7)', transparent: 'rgba(59, 130, 246, 0)' },     // Azul
+                3: { opaque: 'rgba(16, 185, 129, 0.7)', transparent: 'rgba(16, 185, 129, 0)' },     // Verde
+                4: { opaque: 'rgba(71, 85, 105, 0.7)', transparent: 'rgba(71, 85, 105, 0)' }       // Gris
+            };
+
+            // Actualizar variables CSS del pulse color
+            indicator?.style.setProperty('--pulse-color', pulseColors[paso].opaque || pulseColors[0].opaque);
+            indicator?.style.setProperty('--pulse-color-transparent', pulseColors[paso].transparent || pulseColors[0].transparent);
+
+            // Actualizar clases del contenedor
+            indicator?.classList.remove(...Array.from(indicator?.classList || []).filter(c => c.includes('bg-') || c.includes('text-') || c.includes('border-')));
+            indicator?.classList.add(...estado.bg.split(' '), ...estado.text.split(' '), ...estado.border.split(' '));
+
+            // Actualizar dot
+            if (dot) {
+                dot.classList.remove(...Array.from(dot.classList).filter(c => c.includes('bg-')));
+                dot.classList.add(...estado.dot.split(' '));
+            }
+
+            // Actualizar texto
+            if (indicator) {
+                const statusText = indicator.querySelector('.status-text');
+                if (statusText) {
+                    statusText.textContent = estado.texto;
+                }
+            }
+        };
+
+        const RESERVED_PLACEHOLDERS = {
+            entrada: 'ENTRADA_VALOR',
+            salidaComer: 'SALIDA_COMER_VALOR',
+            regresoComer: 'REGRESO_COMER_VALOR',
+            salida: 'SALIDA_VALOR'
+        };
+
+        const applyStatusValue = (slot, value) => {
+            const el = statusEls[slot];
+            if (!el) return;
+            // Si no hay valor, mostrar guion medio en lugar del placeholder
+            el.textContent = value || '—';
+            el.dataset.value = el.textContent;
+        };
+
+        const setButtonDisabled = (slot, disabled) => {
+            const btn = actionButtons[slot];
+            if (!btn) return;
+            btn.toggleAttribute('disabled', disabled);
+            btn.classList.toggle('cursor-not-allowed', disabled);
+            btn.classList.toggle('action-btn-inactive', disabled);
+            if (!disabled) {
+                btn.classList.add('action-btn-active');
+            } else {
+                btn.classList.remove('action-btn-active');
+            }
+        };
+
+        // Expuesto para Apps Script: renderiza horas/estados desde backend
+        const updateActionStatuses = (payload = {}) => {
+            applyStatusValue('entrada', payload.entrada);
+            applyStatusValue('salidaComer', payload.salidaComer);
+            applyStatusValue('regresoComer', payload.regresoComer);
+            applyStatusValue('salida', payload.salida);
+        };
+
+        // window.renderMarcaciones(...) puede ser llamado desde google.script.run
+        window.renderMarcaciones = updateActionStatuses;
+
+        // ====================================================================
+        // INTEGRACIÓN APPS SCRIPT
+        // Este HTML debe ser desplegado como Web App en Google Apps Script.
+        // La hoja está restringida a cuentas @aeropost.com y NO es accesible
+        // públicamente, por lo que la lectura debe hacerse desde Codigo.gs
+        // usando google.script.run para llamar funciones del servidor.
+        // ====================================================================
+
+        // Renderiza datos y habilita/deshabilita botones según estado del día
+        const applySheetData = (data) => {
+            if (!data) {
+                // No hay registro hoy: solo habilitar Entrada
+                updateStatusIndicator(0); // Pendiente entrada
+                setButtonDisabled('entrada', false);
+                setButtonDisabled('salidaComer', true);
+                setButtonDisabled('regresoComer', true);
+                setButtonDisabled('salida', true);
+                showToast('No hay registro para hoy; puedes marcar Entrada', 'info', 3000);
+                return;
+            }
+
+            // Mostrar datos en los labels
+            applyStatusValue('entrada', data.entrada || '');
+            applyStatusValue('salidaComer', data.salidaComer || '');
+            applyStatusValue('regresoComer', data.regresoComer || '');
+            applyStatusValue('salida', data.salida || '');
+
+            // Flujo PROGRESIVO y SECUENCIAL
+            // Cada paso desbloquea solo el siguiente
+            
+            if (!data.entrada) {
+                // Paso 0: Sin entrada → Habilitar solo Entrada
+                updateStatusIndicator(0); // Pendiente entrada (Ámbar)
+                setButtonDisabled('entrada', false);
+                setButtonDisabled('salidaComer', true);
+                setButtonDisabled('regresoComer', true);
+                setButtonDisabled('salida', true);
+            } else if (!data.salidaComer) {
+                // Paso 1: Con entrada, sin salida a comer → Habilitar solo Salida a Comer
+                updateStatusIndicator(1); // En turno (Verde)
+                setButtonDisabled('entrada', true);
+                setButtonDisabled('salidaComer', false);
+                setButtonDisabled('regresoComer', true);
+                setButtonDisabled('salida', true);
+            } else if (!data.regresoComer) {
+                // Paso 2: Con salida a comer, sin regreso → Habilitar solo Regreso de Comer
+                updateStatusIndicator(2); // En almuerzo (Azul)
+                setButtonDisabled('entrada', true);
+                setButtonDisabled('salidaComer', true);
+                setButtonDisabled('regresoComer', false);
+                setButtonDisabled('salida', true);
+            } else if (!data.salida) {
+                // Paso 3: Con regreso de comer, sin salida → Habilitar solo Salida
+                updateStatusIndicator(3); // En turno nuevamente (Verde)
+                setButtonDisabled('entrada', true);
+                setButtonDisabled('salidaComer', true);
+                setButtonDisabled('regresoComer', true);
+                setButtonDisabled('salida', false);
+            } else {
+                // Paso 4: Registro completo → Deshabilitar todo
+                updateStatusIndicator(4); // Jornada finalizada (Gris)
+                setButtonDisabled('entrada', true);
+                setButtonDisabled('salidaComer', true);
+                setButtonDisabled('regresoComer', true);
+                setButtonDisabled('salida', true);
+                showToast('Tu jornada laboral ha finalizado', 'check_circle', 3000);
+            }
+        };
+
+        // Exponer para que Apps Script llame después de cargar el dashboard
+        window.applySheetData = applySheetData;
+
+        // Función que Apps Script llamará para obtener marcaciones del usuario
+        // Debe implementarse en Codigo.gs: obtenerMarcacionesHoy(email)
+        const loadSheetDataFromAppsScript = (email, onComplete) => {
+            if (typeof google === 'undefined' || !google.script) {
+                console.warn('[STANDALONE] google.script no disponible. Deploy en Apps Script requerido.');
+                // En modo local/preview, habilitar solo Entrada por defecto
+                setButtonDisabled('entrada', false);
+                setButtonDisabled('salidaComer', true);
+                setButtonDisabled('regresoComer', true);
+                setButtonDisabled('salida', true);
+                if (onComplete) onComplete();
+                return;
+            }
+
+            google.script.run
+                .withSuccessHandler((data) => {
+                    applySheetData(data);
+                    if (onComplete) onComplete();
+                })
+                .withFailureHandler((err) => {
+                    console.error('[APPS SCRIPT] Error al obtener marcaciones:', err);
+                    showToast('Error al cargar datos de marcación', 'error');
+                    if (onComplete) onComplete();
+                })
+                .obtenerMarcacionesHoy(email);
+        };
+
         const showView = (toDashboard) => {
             const showEl = toDashboard ? dashboardView : loginView;
             const hideEl = toDashboard ? loginView : dashboardView;
@@ -421,6 +707,14 @@
             updateUserProfile('Nombre Apellido', 'Cargo', "https://via.placeholder.com/64x64?text=Foto");
             updateStartTime('--:--');
             sessionStorage.removeItem('startTimeLabel');
+            applyStatusValue('entrada', null);
+            applyStatusValue('salidaComer', null);
+            applyStatusValue('regresoComer', null);
+            applyStatusValue('salida', null);
+            setButtonDisabled('entrada', true);
+            setButtonDisabled('salidaComer', true);
+            setButtonDisabled('regresoComer', true);
+            setButtonDisabled('salida', true);
             showView(false);
         };
 
@@ -466,8 +760,15 @@
                     updateUserProfile(name, email, user.photoURL);
                     const saved = sessionStorage.getItem('startTimeLabel');
                     if (saved) updateStartTime(saved);
-                    switchToDashboard();
-                    console.log(`[DEPURACIÓN] Sesión restaurada | uid: ${user.uid} | email: ${email}`);
+                    
+                    // Mantener login visible hasta que carguen los datos
+                    setLoginLoading(true);
+                    loadSheetDataFromAppsScript(email, () => {
+                        setLoginLoading(false);
+                        switchToDashboard();
+                        const ahora = new Date();
+                        console.log(`[DEPURACIÓN] Sesión restaurada | uid: ${user.uid} | email: ${email} | Fecha/Hora: ${formatFechaHora(ahora)}`);
+                    });
                 } else {
                     signOut(auth);
                     console.warn(`[DEPURACIÓN] Sesión cerrada por dominio no autorizado: ${email}`);
@@ -497,8 +798,14 @@
                     updateUserProfile(name, email, user.photoURL);
                     const startLabel = now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
                     updateStartTime(startLabel);
-                    switchToDashboard();
-                    console.log(`[DEPURACIÓN] Login Firebase OK | uid: ${user.uid} | email: ${email} | ISO: ${now.toISOString()}`);
+                    
+                    // Mantener spinner mientras carga los datos
+                    loadSheetDataFromAppsScript(email, () => {
+                        setLoginLoading(false);
+                        switchToDashboard();
+                        const ahora = new Date();
+                        console.log(`[DEPURACIÓN] Login Firebase OK | uid: ${user.uid} | email: ${email} | Fecha/Hora: ${formatFechaHora(ahora)}`);
+                    });
                 } catch (err) {
                     console.error('[DEPURACIÓN] Error login Firebase', err);
                     showToast('No se pudo iniciar sesión con Google', 'error');
@@ -516,8 +823,8 @@
                     console.error('[DEPURACIÓN] Error al cerrar sesión', err);
                 }
                 resetSessionUi();
-                const now = new Date();
-                console.log(`[DEPURACIÓN] Acción: Cerrar sesión | Fecha/Hora: ${now.toLocaleString('es-ES')} | ISO: ${now.toISOString()}`);
+                const ahora = new Date();
+                console.log(`[DEPURACIÓN] Acción: Cerrar sesión | Fecha/Hora: ${formatFechaHora(ahora)}`);
             });
         }
 
@@ -525,8 +832,9 @@
         const attachDebugLogging = () => {
             document.querySelectorAll('.action-btn').forEach((btn) => {
                 btn.addEventListener('click', function() {
+                    if (btn.disabled) return;
                     const label = btn.querySelector('span.font-bold')?.textContent?.trim() || 'Acción';
-                    const now = new Date();
+                    const ahora = new Date();
                     
                     // Feedback visual: efecto de presión
                     this.classList.add('scale-95', 'opacity-80');
@@ -549,7 +857,7 @@
                         }, 1500);
                     }, 400);
                     
-                    console.log(`[DEPURACIÓN] Acción: ${label} | Fecha/Hora: ${now.toLocaleString('es-ES')} | ISO: ${now.toISOString()}`);
+                    console.log(`[DEPURACIÓN] Acción: ${label} | Fecha/Hora: ${formatFechaHora(ahora)}`);
                 });
             });
         };
