@@ -50,7 +50,18 @@
                 @apply w-full bg-slate-800/40 border border-slate-700/50 rounded-xl px-4 py-3.5 text-white placeholder-slate-500 transition-all duration-300 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10;
             }
             .glass-card {
-                @apply bg-slate-900/40 backdrop-blur-xl border border-white/10 shadow-2xl;
+                @apply bg-slate-900/60 backdrop-blur-xl relative overflow-hidden;
+                box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 1px 0 0 rgba(255, 255, 255, 0.2);
+            }
+            .glass-card::before {
+                content: "";
+                position: absolute;
+                inset: 0;
+                background-image: url("https://grainy-gradients.vercel.app/noise.svg");
+                opacity: 0.03;
+                pointer-events: none;
+                z-index: -1;
+                border-radius: inherit;
             }
             .btn-primary-glow {
                 @apply w-full bg-primary hover:bg-primary/90 text-white font-bold py-4 rounded-xl transition-all duration-300 shadow-[0_0_20px_rgba(19,127,236,0.3)] hover:shadow-[0_0_30px_rgba(19,127,236,0.5)] transform hover:-translate-y-0.5 active:translate-y-0;
@@ -65,15 +76,6 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   }
-
-  /* Fondo: blobs flotando suave */
-  @keyframes floatSlow {
-    0%, 100% { transform: translate3d(0,0,0) scale(1); }
-    50% { transform: translate3d(0,-18px,0) scale(1.03); }
-  }
-  .blob-anim { animation: floatSlow 10s ease-in-out infinite; }
-  .blob-anim.delay-1 { animation-delay: -2.5s; }
-  .blob-anim.delay-2 { animation-delay: -5s; }
 
   /* Transición entre vistas (login <-> dashboard) */
   .view-fade {
@@ -110,18 +112,27 @@
   .stagger.ready > *:nth-child(5) { animation-delay: 240ms; }
   .stagger.ready > *:nth-child(6) { animation-delay: 290ms; }
 
-  /* Reloj: animación "tick" cuando cambia un dígito */
+  /* Reloj: animación "tick" suave y elegante */
   @keyframes tick {
-    0% { transform: translateY(0) scale(1); }
-    35% { transform: translateY(-4px) scale(1.02); }
-    100% { transform: translateY(0) scale(1); }
+    0% { opacity: 0; transform: translateY(15px) scale(0.95); filter: blur(4px); }
+    100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
   }
-  .clock-digit.tick { animation: tick 220ms ease-out; }
+  .clock-digit.tick span { animation: tick 400ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+  /* Efecto de pulso sutil para botones sugeridos */
+  @keyframes subtle-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(19, 127, 236, 0); }
+    50% { box-shadow: 0 0 20px 8px rgba(19, 127, 236, 0.15); }
+  }
+  .action-btn-suggested {
+    animation: subtle-pulse 3s infinite;
+  }
 
   /* Botones: sensación de "presión" más rica */
-  .action-btn:active { transform: translateY(1px) scale(0.99); }
+  .action-btn:active { transform: translateY(1px) scale(0.99); box-shadow: inset 0 2px 8px rgba(0,0,0,0.3); filter: brightness(0.95); }
   .action-btn-active:hover { transform: translateY(-2px) scale(1.01); }
   .action-btn-glow:hover { transform: translateY(-2px) scale(1.06); }
+  .action-btn-glow:active { box-shadow: inset 0 2px 12px rgba(0,0,0,0.4), 0 0 25px rgba(19,127,236,0.4); }
 
   /* Toast notifications */
   @keyframes toastIn { 
@@ -164,11 +175,7 @@
 </div>
 
 <div id="view-dashboard" class="hidden w-full view-fade view-hidden">
-<div class="fixed inset-0 overflow-hidden pointer-events-none">
-<div class="absolute -top-[10%] -left-[10%] w-[40%] h-[40%] bg-primary/5 rounded-full blur-[120px] blob-anim"></div>
-<div class="absolute -bottom-[10%] -right-[10%] w-[40%] h-[40%] bg-primary/10 rounded-full blur-[120px] blob-anim delay-1"></div>
-</div>
-<div class="w-full max-w-4xl relative z-10 mx-auto flex items-center justify-center">
+<div class="w-full max-w-4xl mx-auto flex items-center justify-center">
 <div class="w-full stagger">
 <div class="text-center mb-12">
 <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold mb-6 tracking-wider uppercase border border-emerald-500/20">
@@ -183,21 +190,21 @@
 <div class="flex justify-center items-center gap-6 mb-16">
 <div class="flex flex-col items-center gap-3">
 <div class="clock-digit">
-<span id="clock-hours" class="text-6xl font-black text-primary">00</span>
+<span id="clock-hours" class="tabular-nums text-6xl font-black text-primary">00</span>
 </div>
 <span class="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Horas</span>
 </div>
-<div class="text-4xl font-black text-slate-300 dark:text-slate-700 pb-8">:</div>
+<div class="flex items-center justify-center h-32 text-4xl font-black text-slate-400/40 animate-pulse">:</div>
 <div class="flex flex-col items-center gap-3">
 <div class="clock-digit">
-<span id="clock-minutes" class="text-6xl font-black text-primary">00</span>
+<span id="clock-minutes" class="tabular-nums text-6xl font-black text-primary">00</span>
 </div>
 <span class="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Minutos</span>
 </div>
-<div class="text-4xl font-black text-slate-300 dark:text-slate-700 pb-8">:</div>
+<div class="flex items-center justify-center h-32 text-4xl font-black text-slate-400/40 animate-pulse">:</div>
 <div class="flex flex-col items-center gap-3">
 <div class="clock-digit">
-<span id="clock-seconds" class="text-6xl font-black text-slate-400 dark:text-slate-500">00</span>
+<span id="clock-seconds" class="tabular-nums text-6xl font-black text-slate-400 dark:text-slate-500">00</span>
 </div>
 <span class="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Segundos</span>
 </div>
@@ -208,14 +215,12 @@
 <span class="font-bold text-sm">Entrada</span>
 <p class="text-[10px] mt-2 font-medium opacity-60">08:30 AM</p>
 </button>
-<button type="button" class="action-btn action-btn-active group">
-<div class="absolute inset-0 bg-primary/0 group-hover:bg-primary/5 transition-colors duration-500"></div>
+<button type="button" class="action-btn border-primary/40 dark:border-primary/30 bg-transparent hover:bg-primary/5 text-slate-700 dark:text-slate-200 group">
 <span class="material-symbols-outlined text-4xl mb-3 text-primary">restaurant</span>
 <span class="font-bold text-sm">Salida a Comer</span>
 <p class="text-[10px] mt-2 font-medium text-slate-400">Pendiente</p>
 </button>
-<button type="button" class="action-btn action-btn-active group">
-<div class="absolute inset-0 bg-primary/0 group-hover:bg-primary/5 transition-colors duration-500"></div>
+<button type="button" class="action-btn border-primary/40 dark:border-primary/30 bg-transparent hover:bg-primary/5 text-slate-700 dark:text-slate-200 group">
 <span class="material-symbols-outlined text-4xl mb-3 text-primary">assignment_return</span>
 <span class="font-bold text-sm">Regreso de Comer</span>
 <p class="text-[10px] mt-2 font-medium text-slate-400">Pendiente</p>
@@ -338,6 +343,13 @@
                     box.classList.remove('tick');
                     void box.offsetWidth;
                     box.classList.add('tick');
+                    // Reiniciar animación del span interno
+                    const span = box.querySelector('span');
+                    if (span) {
+                        span.style.animation = 'none';
+                        void span.offsetWidth;
+                        span.style.animation = '';
+                    }
                 }
             }
         };
@@ -512,9 +524,31 @@
         // Logs de depuración al hacer clic en los botones de acción
         const attachDebugLogging = () => {
             document.querySelectorAll('.action-btn').forEach((btn) => {
-                btn.addEventListener('click', () => {
+                btn.addEventListener('click', function() {
                     const label = btn.querySelector('span.font-bold')?.textContent?.trim() || 'Acción';
                     const now = new Date();
+                    
+                    // Feedback visual: efecto de presión
+                    this.classList.add('scale-95', 'opacity-80');
+                    const icon = this.querySelector('.material-symbols-outlined');
+                    const originalIcon = icon?.textContent || 'check_circle';
+                    
+                    // Cambiar icono a hourglass (cargando)
+                    if (icon) icon.textContent = 'hourglass_top';
+                    
+                    // Simular confirmación después de 400ms
+                    setTimeout(() => {
+                        this.classList.remove('scale-95', 'opacity-80');
+                        if (icon) icon.textContent = 'check_circle';
+                        this.classList.add('border-emerald-500/60', 'text-emerald-500');
+                        
+                        // Regresar al estado normal después de 1.5s
+                        setTimeout(() => {
+                            if (icon) icon.textContent = originalIcon;
+                            this.classList.remove('border-emerald-500/60', 'text-emerald-500');
+                        }, 1500);
+                    }, 400);
+                    
                     console.log(`[DEPURACIÓN] Acción: ${label} | Fecha/Hora: ${now.toLocaleString('es-ES')} | ISO: ${now.toISOString()}`);
                 });
             });
