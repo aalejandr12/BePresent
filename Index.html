@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html class="dark" lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>BePresent - Sistema de Marcación</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#137fec",
+                        "background-light": "#f8fafc",
+                        "background-dark": "#0f172a",
+                    },
+                    fontFamily: {
+                        "display": ["Manrope"]
+                    },
+                    borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "1rem", "2xl": "1.5rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+<style type="text/tailwindcss">
+        @layer base {
+            body {
+                font-family: 'Manrope', sans-serif;
+            }
+        }
+        @layer components {
+            .clock-digit {
+                @apply w-28 h-32 bg-white dark:bg-slate-800/50 rounded-2xl flex items-center justify-center border border-slate-200 dark:border-slate-700/50 shadow-sm backdrop-blur-sm transition-all duration-300;
+            }
+            .action-btn {
+                @apply flex flex-col items-center justify-center p-8 rounded-2xl border transition-all duration-500 relative overflow-hidden;
+            }
+            .action-btn-inactive {
+                @apply bg-slate-100/50 dark:bg-slate-800/20 border-slate-200 dark:border-slate-800 text-slate-400 opacity-60 grayscale;
+            }
+            .action-btn-active {
+                @apply bg-white dark:bg-slate-900 border-primary/30 text-slate-700 dark:text-slate-200 shadow-xl shadow-primary/5 hover:border-primary/60;
+            }
+            .action-btn-glow {
+                @apply bg-primary text-white border-primary shadow-[0_0_25px_rgba(19,127,236,0.4)] hover:shadow-[0_0_35px_rgba(19,127,236,0.6)] scale-105 z-10;
+            }
+            .input-field {
+                @apply w-full bg-slate-800/40 border border-slate-700/50 rounded-xl px-4 py-3.5 text-white placeholder-slate-500 transition-all duration-300 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10;
+            }
+            .glass-card {
+                @apply bg-slate-900/40 backdrop-blur-xl border border-white/10 shadow-2xl;
+            }
+            .btn-primary-glow {
+                @apply w-full bg-primary hover:bg-primary/90 text-white font-bold py-4 rounded-xl transition-all duration-300 shadow-[0_0_20px_rgba(19,127,236,0.3)] hover:shadow-[0_0_30px_rgba(19,127,236,0.5)] transform hover:-translate-y-0.5 active:translate-y-0;
+            }
+        }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
+<style>
+  /* Respeta accesibilidad */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  }
+
+  /* Fondo: blobs flotando suave */
+  @keyframes floatSlow {
+    0%, 100% { transform: translate3d(0,0,0) scale(1); }
+    50% { transform: translate3d(0,-18px,0) scale(1.03); }
+  }
+  .blob-anim { animation: floatSlow 10s ease-in-out infinite; }
+  .blob-anim.delay-1 { animation-delay: -2.5s; }
+  .blob-anim.delay-2 { animation-delay: -5s; }
+
+  /* Transición entre vistas (login <-> dashboard) */
+  .view-fade {
+    transition: opacity 260ms ease, transform 260ms ease, filter 260ms ease;
+    will-change: opacity, transform, filter;
+  }
+  .view-hidden {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(6px);
+    pointer-events: none;
+  }
+  .view-visible {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+    pointer-events: auto;
+  }
+
+  /* Entrada escalonada (stagger) para elementos del dashboard */
+  @keyframes popIn {
+    from { opacity: 0; transform: translateY(10px) scale(0.98); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .stagger > * { opacity: 1; } /* fallback visible */
+  .stagger.ready > * {
+    opacity: 0;
+    animation: popIn 420ms cubic-bezier(.2,.9,.2,1) forwards;
+  }
+  .stagger.ready > *:nth-child(1) { animation-delay: 40ms; }
+  .stagger.ready > *:nth-child(2) { animation-delay: 90ms; }
+  .stagger.ready > *:nth-child(3) { animation-delay: 140ms; }
+  .stagger.ready > *:nth-child(4) { animation-delay: 190ms; }
+  .stagger.ready > *:nth-child(5) { animation-delay: 240ms; }
+  .stagger.ready > *:nth-child(6) { animation-delay: 290ms; }
+
+  /* Reloj: animación "tick" cuando cambia un dígito */
+  @keyframes tick {
+    0% { transform: translateY(0) scale(1); }
+    35% { transform: translateY(-4px) scale(1.02); }
+    100% { transform: translateY(0) scale(1); }
+  }
+  .clock-digit.tick { animation: tick 220ms ease-out; }
+
+  /* Botones: sensación de "presión" más rica */
+  .action-btn:active { transform: translateY(1px) scale(0.99); }
+  .action-btn-active:hover { transform: translateY(-2px) scale(1.01); }
+  .action-btn-glow:hover { transform: translateY(-2px) scale(1.06); }
+
+  /* Toast notifications */
+  @keyframes toastIn { 
+    from { opacity:0; transform: translate(-50%, 8px) scale(.98);} 
+    to {opacity:1; transform: translate(-50%, 0) scale(1);} 
+  }
+  #toast.show { display:block; animation: toastIn 220ms ease-out; }
+</style>
+</head>
+<body class="bg-background-light dark:bg-background-dark text-slate-900 dark:text-white min-h-screen flex flex-col items-center justify-center p-6">
+
+<div id="view-login" class="w-full view-fade view-visible">
+<div class="w-full max-w-md mx-auto">
+<div class="flex flex-col items-center mb-10">
+<div class="size-16 bg-primary/10 border border-primary/20 rounded-2xl flex items-center justify-center mb-4">
+<span class="material-symbols-outlined text-4xl text-primary">schedule</span>
+</div>
+<h2 class="text-xs font-bold uppercase tracking-[0.3em] text-primary/80 mb-1">BePresent</h2>
+</div>
+<div class="glass-card rounded-[2rem] p-8 md:p-10">
+<div class="text-center mb-10">
+<h1 class="text-3xl font-extrabold text-white mb-3">Inicia con Google</h1>
+<p class="text-slate-400 text-sm">Autentica tu cuenta corporativa para continuar</p>
+</div>
+<div class="space-y-4">
+<button id="google-login-btn" type="button" class="w-full flex items-center justify-center gap-3 bg-white text-slate-900 font-bold py-4 rounded-xl border border-white/20 hover:border-primary transition-all duration-300 shadow-[0_0_25px_rgba(19,127,236,0.25)] hover:shadow-[0_0_35px_rgba(19,127,236,0.35)] transform hover:-translate-y-0.5">
+<img id="google-icon" alt="Google" class="w-5 h-5" src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"/>
+<span id="google-login-text">Continuar con Google</span>
+<span id="google-spinner" class="hidden ml-2 size-5 rounded-full border-2 border-slate-300 border-t-slate-900 animate-spin"></span>
+</button>
+<div class="text-xs text-slate-500 leading-relaxed text-center mt-4">
+<p>¿Tienes problemas para iniciar sesión? Contacta al encargado de tu área para obtener asistencia.</p>
+</div>
+</div>
+</div>
+<div class="mt-12 text-center text-slate-600">
+<p class="text-xs font-medium tracking-wide">© 2026 BePresent • v1.0.0</p>
+</div>
+</div>
+</div>
+
+<div id="view-dashboard" class="hidden w-full view-fade view-hidden">
+<div class="fixed inset-0 overflow-hidden pointer-events-none">
+<div class="absolute -top-[10%] -left-[10%] w-[40%] h-[40%] bg-primary/5 rounded-full blur-[120px] blob-anim"></div>
+<div class="absolute -bottom-[10%] -right-[10%] w-[40%] h-[40%] bg-primary/10 rounded-full blur-[120px] blob-anim delay-1"></div>
+</div>
+<div class="w-full max-w-4xl relative z-10 mx-auto flex items-center justify-center">
+<div class="w-full stagger">
+<div class="text-center mb-12">
+<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold mb-6 tracking-wider uppercase border border-emerald-500/20">
+<span class="size-2 bg-emerald-500 rounded-full animate-pulse"></span>
+                En turno
+            </div>
+<h1 id="greeting" class="text-4xl font-extrabold tracking-tight mb-2 bg-clip-text text-transparent bg-gradient-to-b from-slate-900 to-slate-600 dark:from-white dark:to-slate-400">
+                Buenos días, Nombre
+            </h1>
+<p id="current-date" class="text-slate-500 dark:text-slate-400 font-medium text-lg">Fecha actual</p>
+</div>
+<div class="flex justify-center items-center gap-6 mb-16">
+<div class="flex flex-col items-center gap-3">
+<div class="clock-digit">
+<span id="clock-hours" class="text-6xl font-black text-primary">00</span>
+</div>
+<span class="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Horas</span>
+</div>
+<div class="text-4xl font-black text-slate-300 dark:text-slate-700 pb-8">:</div>
+<div class="flex flex-col items-center gap-3">
+<div class="clock-digit">
+<span id="clock-minutes" class="text-6xl font-black text-primary">00</span>
+</div>
+<span class="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Minutos</span>
+</div>
+<div class="text-4xl font-black text-slate-300 dark:text-slate-700 pb-8">:</div>
+<div class="flex flex-col items-center gap-3">
+<div class="clock-digit">
+<span id="clock-seconds" class="text-6xl font-black text-slate-400 dark:text-slate-500">00</span>
+</div>
+<span class="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Segundos</span>
+</div>
+</div>
+<div class="grid grid-cols-2 md:grid-cols-4 gap-6">
+<button type="button" class="action-btn action-btn-inactive">
+<span class="material-symbols-outlined text-4xl mb-3">login</span>
+<span class="font-bold text-sm">Entrada</span>
+<p class="text-[10px] mt-2 font-medium opacity-60">08:30 AM</p>
+</button>
+<button type="button" class="action-btn action-btn-active group">
+<div class="absolute inset-0 bg-primary/0 group-hover:bg-primary/5 transition-colors duration-500"></div>
+<span class="material-symbols-outlined text-4xl mb-3 text-primary">restaurant</span>
+<span class="font-bold text-sm">Salida a Comer</span>
+<p class="text-[10px] mt-2 font-medium text-slate-400">Pendiente</p>
+</button>
+<button type="button" class="action-btn action-btn-active group">
+<div class="absolute inset-0 bg-primary/0 group-hover:bg-primary/5 transition-colors duration-500"></div>
+<span class="material-symbols-outlined text-4xl mb-3 text-primary">assignment_return</span>
+<span class="font-bold text-sm">Regreso de Comer</span>
+<p class="text-[10px] mt-2 font-medium text-slate-400">Pendiente</p>
+</button>
+<button type="button" class="action-btn action-btn-glow group">
+<span class="material-symbols-outlined text-4xl mb-3">logout</span>
+<span class="font-bold text-sm">Salida</span>
+<p class="text-[10px] mt-2 font-medium text-white/70 tracking-wide uppercase">Finalizar Jornada</p>
+</button>
+</div>
+<div class="mt-16 pt-8 border-t border-slate-200 dark:border-slate-800/60 flex justify-between items-center text-slate-500 dark:text-slate-500">
+<div class="flex items-center gap-4">
+<div class="flex flex-col">
+<span class="text-[10px] font-bold uppercase tracking-wider">Inicio</span>
+<span id="start-time" class="text-sm font-bold text-slate-700 dark:text-slate-300">--:--</span>
+</div>
+</div>
+<div class="flex items-center gap-3 ml-auto">
+<div class="flex items-center gap-2 group cursor-pointer" id="user-profile">
+<div id="user-avatar" class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-8 ring-2 ring-slate-100 dark:ring-slate-800" style="background-image: url('https://via.placeholder.com/64x64?text=Foto');"></div>
+<div class="flex flex-col items-start leading-none">
+<p id="user-name" class="text-xs font-bold text-slate-700 dark:text-slate-300">Nombre Apellido</p>
+<p id="user-role" class="text-[10px] font-medium text-primary">Cargo</p>
+</div>
+</div>
+<button id="logout-btn" type="button" aria-label="Cerrar sesión" class="flex items-center justify-center size-9 rounded-full border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-200 hover:border-primary hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-xl">logout</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+
+<div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden">
+  <div id="toast-inner" class="glass-card rounded-2xl px-4 py-3 flex items-center gap-3">
+    <span id="toast-icon" class="material-symbols-outlined text-primary">info</span>
+    <p id="toast-text" class="text-sm text-slate-200"></p>
+  </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js";
+
+    // Reloj, saludo y login con Firebase (Google)
+    (() => {
+        const hourEl = document.getElementById('clock-hours');
+        const minuteEl = document.getElementById('clock-minutes');
+        const secondEl = document.getElementById('clock-seconds');
+        const greetingEl = document.getElementById('greeting');
+        const dateEl = document.getElementById('current-date');
+        const startTimeEl = document.getElementById('start-time');
+        const userNameEl = document.getElementById('user-name');
+        const userRoleEl = document.getElementById('user-role');
+        const userAvatarEl = document.getElementById('user-avatar');
+        const loginView = document.getElementById('view-login');
+        const dashboardView = document.getElementById('view-dashboard');
+        const googleLoginBtn = document.getElementById('google-login-btn');
+        const logoutBtn = document.getElementById('logout-btn');
+
+        // Nombre base; reemplázalo tras el login con updateUserGreeting('Nombre Real')
+        let currentUserName = 'Nombre';
+
+        const capitalize = (str) => str.charAt(0).toUpperCase() + str.slice(1);
+
+        const showToast = (msg, icon = 'info', ms = 2600) => {
+            const toast = document.getElementById('toast');
+            const text = document.getElementById('toast-text');
+            const ico = document.getElementById('toast-icon');
+            if (!toast || !text || !ico) return;
+
+            text.textContent = msg;
+            ico.textContent = icon;
+
+            toast.classList.remove('hidden');
+            toast.classList.add('show');
+
+            clearTimeout(showToast._t);
+            showToast._t = setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('show');
+            }, ms);
+        };
+
+        const setLoginLoading = (loading) => {
+            googleLoginBtn?.toggleAttribute('disabled', loading);
+            googleLoginBtn?.classList.toggle('opacity-80', loading);
+            googleLoginBtn?.classList.toggle('cursor-not-allowed', loading);
+
+            document.getElementById('google-spinner')?.classList.toggle('hidden', !loading);
+            const txt = document.getElementById('google-login-text');
+            if (txt) txt.textContent = loading ? 'Abriendo Google…' : 'Continuar con Google';
+        };
+        const formatDate = (date) => {
+            const formatted = date.toLocaleDateString('es-ES', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long'
+            });
+            return capitalize(formatted);
+        };
+
+        const getGreetingPrefix = (hours) => {
+            if (hours < 12) return 'Buenos días';
+            if (hours < 19) return 'Buenas tardes';
+            return 'Buenas noches';
+        };
+
+        const renderGreeting = (now) => {
+            const prefix = getGreetingPrefix(now.getHours());
+            greetingEl.textContent = `${prefix}, ${currentUserName}`;
+        };
+
+        let lastH = null, lastM = null, lastS = null;
+
+        const tickIfChanged = (el, newVal, oldVal) => {
+            if (newVal !== oldVal) {
+                const box = el.closest('.clock-digit');
+                if (box) {
+                    box.classList.remove('tick');
+                    void box.offsetWidth;
+                    box.classList.add('tick');
+                }
+            }
+        };
+
+        const updateClock = () => {
+            const now = new Date();
+            const h = String(now.getHours()).padStart(2, '0');
+            const m = String(now.getMinutes()).padStart(2, '0');
+            const s = String(now.getSeconds()).padStart(2, '0');
+
+            tickIfChanged(hourEl, h, lastH);
+            tickIfChanged(minuteEl, m, lastM);
+            tickIfChanged(secondEl, s, lastS);
+
+            hourEl.textContent = h;
+            minuteEl.textContent = m;
+            secondEl.textContent = s;
+
+            lastH = h; lastM = m; lastS = s;
+
+            renderGreeting(now);
+            dateEl.textContent = formatDate(now);
+        };
+
+        // Permite actualizar el nombre desde el flujo de login
+        window.updateUserGreeting = (name) => {
+            currentUserName = name || 'Nombre';
+            renderGreeting(new Date());
+        };
+
+        const updateUserProfile = (name, role, avatarUrl) => {
+            userNameEl.textContent = name || 'Nombre Apellido';
+            userRoleEl.textContent = role || 'Cargo';
+            if (avatarUrl) {
+                userAvatarEl.style.backgroundImage = `url('${avatarUrl}')`;
+            }
+        };
+
+        const updateStartTime = (timeLabel) => {
+            startTimeEl.textContent = timeLabel || '--:--';
+            if (timeLabel && timeLabel !== '--:--') {
+                sessionStorage.setItem('startTimeLabel', timeLabel);
+            }
+        };
+
+        const showView = (toDashboard) => {
+            const showEl = toDashboard ? dashboardView : loginView;
+            const hideEl = toDashboard ? loginView : dashboardView;
+
+            if (!showEl || !hideEl) return;
+
+            showEl.classList.remove('hidden');
+            showEl.classList.remove('view-hidden');
+            showEl.classList.add('view-visible');
+
+            hideEl.classList.remove('view-visible');
+            hideEl.classList.add('view-hidden');
+
+            const onEnd = (e) => {
+                if (e.propertyName !== 'opacity') return;
+                hideEl.classList.add('hidden');
+                hideEl.removeEventListener('transitionend', onEnd);
+            };
+            hideEl.addEventListener('transitionend', onEnd);
+        };
+
+        const resetSessionUi = () => {
+            updateUserGreeting('Nombre');
+            updateUserProfile('Nombre Apellido', 'Cargo', "https://via.placeholder.com/64x64?text=Foto");
+            updateStartTime('--:--');
+            sessionStorage.removeItem('startTimeLabel');
+            showView(false);
+        };
+
+        const switchToDashboard = () => {
+            const wrap = dashboardView?.querySelector('.stagger');
+            wrap?.classList.remove('ready');
+            showView(true);
+            requestAnimationFrame(() => wrap?.classList.add('ready'));
+        };
+
+        const isAllowedDomain = (email) => email && email.toLowerCase().endsWith('@aeropost.com');
+        const safeDisplayName = (user) => {
+            if (user?.displayName) {
+                // Solo el primer nombre
+                return user.displayName.split(' ')[0];
+            }
+            const local = user?.email?.split('@')[0] || 'Cuenta Google';
+            return capitalize(local.replace(/[._-]/g, ' ').split(' ')[0]);
+        };
+
+        // Firebase Auth (Google)
+        const firebaseConfig = {
+            apiKey: "AIzaSyBMU6x8745oG8UES7L9bY1gMfrbuUmmVZw",
+            authDomain: "marcacion-ho.firebaseapp.com",
+            projectId: "marcacion-ho",
+            storageBucket: "marcacion-ho.firebasestorage.app",
+            messagingSenderId: "676291259644",
+            appId: "1:676291259644:web:31f178119c402cacc0fb79"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+
+        // Restaura sesión al recargar
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                const email = user.email || '';
+                if (isAllowedDomain(email)) {
+                    const name = safeDisplayName(user);
+                    updateUserGreeting(name);
+                    updateUserProfile(name, email, user.photoURL);
+                    const saved = sessionStorage.getItem('startTimeLabel');
+                    if (saved) updateStartTime(saved);
+                    switchToDashboard();
+                    console.log(`[DEPURACIÓN] Sesión restaurada | uid: ${user.uid} | email: ${email}`);
+                } else {
+                    signOut(auth);
+                    console.warn(`[DEPURACIÓN] Sesión cerrada por dominio no autorizado: ${email}`);
+                }
+            } else {
+                resetSessionUi();
+            }
+        });
+
+        if (googleLoginBtn) {
+            googleLoginBtn.addEventListener('click', async () => {
+                try {
+                    setLoginLoading(true);
+                    const result = await signInWithPopup(auth, provider);
+                    const user = result.user;
+                    const email = user.email || '';
+                    if (!isAllowedDomain(email)) {
+                        await signOut(auth);
+                        showToast('Solo se permite iniciar sesión con correos @aeropost.com', 'warning');
+                        console.warn(`[DEPURACIÓN] Dominio no permitido: ${email}`);
+                        return;
+                    }
+
+                    const now = new Date();
+                    const name = safeDisplayName(user);
+                    updateUserGreeting(name);
+                    updateUserProfile(name, email, user.photoURL);
+                    const startLabel = now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+                    updateStartTime(startLabel);
+                    switchToDashboard();
+                    console.log(`[DEPURACIÓN] Login Firebase OK | uid: ${user.uid} | email: ${email} | ISO: ${now.toISOString()}`);
+                } catch (err) {
+                    console.error('[DEPURACIÓN] Error login Firebase', err);
+                    showToast('No se pudo iniciar sesión con Google', 'error');
+                } finally {
+                    setLoginLoading(false);
+                }
+            });
+        }
+
+        if (logoutBtn) {
+            logoutBtn.addEventListener('click', async () => {
+                try {
+                    await signOut(auth);
+                } catch (err) {
+                    console.error('[DEPURACIÓN] Error al cerrar sesión', err);
+                }
+                resetSessionUi();
+                const now = new Date();
+                console.log(`[DEPURACIÓN] Acción: Cerrar sesión | Fecha/Hora: ${now.toLocaleString('es-ES')} | ISO: ${now.toISOString()}`);
+            });
+        }
+
+        // Logs de depuración al hacer clic en los botones de acción
+        const attachDebugLogging = () => {
+            document.querySelectorAll('.action-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const label = btn.querySelector('span.font-bold')?.textContent?.trim() || 'Acción';
+                    const now = new Date();
+                    console.log(`[DEPURACIÓN] Acción: ${label} | Fecha/Hora: ${now.toLocaleString('es-ES')} | ISO: ${now.toISOString()}`);
+                });
+            });
+        };
+
+        const startPreciseClock = () => {
+            const tick = () => {
+                updateClock();
+                const now = new Date();
+                const msToNext = 1000 - now.getMilliseconds();
+                setTimeout(tick, msToNext);
+            };
+            tick();
+        };
+
+        updateClock();
+        startPreciseClock();
+        attachDebugLogging();
+    })();
+</script>
+
+</body></html>
