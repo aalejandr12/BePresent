@@ -300,7 +300,7 @@ function processMarcacion(ss, data, logId) {
  */
 function writeMarcacion(sheet, data, usuario) {
   const allData = sheet.getDataRange().getValues();
-  const today = extractDate(data.horaFormateada); // Solo fecha sin hora
+  const today = extraerFecha(data.horaFormateada); // Solo fecha sin hora
   
   // Buscar fila del día: correo (H) + fecha en columna D
   let targetRow = null;
@@ -310,7 +310,7 @@ function writeMarcacion(sheet, data, usuario) {
     const rowEntrada = allData[i][3]; // Columna D (Hora de Entrada)
     
     if (rowEmail === data.email && rowEntrada) {
-      const rowDate = extractDate(rowEntrada.toString());
+      const rowDate = extraerFecha(rowEntrada.toString());
       
       if (rowDate === today) {
         targetRow = i + 1; // +1 porque arrays son 0-indexed
