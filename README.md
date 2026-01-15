@@ -326,6 +326,15 @@ Este es un proyecto interno de Aeropost. Para sugerencias o reportar bugs, conta
 
 ## 📝 Changelog
 
+### v1.1.0 (15/01/2026) ⭐ **ÚLTIMA VERSIÓN**
+- 🐛 **FIX CRÍTICO**: Validación de timestamps en `updateUserStatus()` para prevenir corrupción de estados
+- ✨ **NUEVA FUNCIÓN**: `corregirEstadosUsuarios()` - Mantenimiento y corrección de estados corruptos
+- 📧 **MEJORA**: Emails de diagnóstico con timeline visual, métricas y análisis de integridad
+- 🎨 **UI**: Botones de acceso rápido a formularios (Constancias, Vacaciones, Capacitaciones)
+- 🔧 **REFACTOR**: `updateLogEvent()` con búsqueda doble para mayor robustez
+
+**Ver detalles completos**: [CHANGELOG.md](CHANGELOG.md)
+
 ### v1.0.2 (14/01/2026)
 - ✅ Feature: Logs de diagnóstico por email
 - 📝 Documentación completa de arquitectura
@@ -358,10 +367,6 @@ Propiedad de **Aeropost**. Uso interno exclusivo.
 
 ---
 
-**Última actualización**: 14 de enero de 2026
+**Última actualización**: 15 de enero de 2026
 
-**Versión actual**: 1.0.2
-
----
-
-*Desarrollado con ❤️ para Aeropost*
+**Versión actual**: 1.1.0

@@ -450,12 +450,178 @@ if (data.accion === 'Salida') {
 
 ## 📝 Historial de Cambios
 
-| Fecha       | Versión | Cambios                                        |
-|-------------|---------|------------------------------------------------|
-| 2026-01-14  | 1.0.0   | Release inicial con Event Sourcing completo    |
-| 2026-01-14  | 1.0.1   | Fix: Renombrar funciones para evitar conflicto |
-| 2026-01-14  | 1.0.2   | Feature: Logs de diagnóstico por email         |
+| Fecha       | Versión | Cambios                                                    |
+|-------------|---------|-------------------------------------------------------------|
+| 2026-01-15  | 1.1.0   | 🐛 Fix crítico: Validación timestamps en updateUserStatus() |
+|             |         | ✨ Nueva función: corregirEstadosUsuarios()                |
+|             |         | 📧 Mejoras en emails de diagnóstico con métricas           |
+|             |         | 🎨 UI: Botones de acceso rápido a formularios              |
+| 2026-01-14  | 1.0.2   | Feature: Logs de diagnóstico por email                     |
+| 2026-01-14  | 1.0.1   | Fix: Renombrar funciones para evitar conflicto             |
+| 2026-01-14  | 1.0.0   | Release inicial con Event Sourcing completo                |
 
 ---
 
-**Nota**: Este documento debe actualizarse con cada cambio significativo en la arquitectura o funcionalidad del sistema.
+## 🛠️ Sistema de Mantenimiento (v1.1.0)
+
+### Función: corregirEstadosUsuarios()
+
+**Propósito**: Corregir estados de usuarios que fueron corruptos por bugs de reintentos.
+
+**Ubicación**: `Codigo.gs` líneas 1153-1268 (123 líneas)
+
+**Algoritmo**:
+```
+PARA cada usuario EN hoja Usuarios:
+  1. Leer email del usuario
+  2. Buscar última acción COMPLETADO en Log para ese usuario
+  3. Calcular estado esperado según ACTION_TO_STATE
+  4. Comparar estado actual vs. estado esperado
+  5. SI no coinciden:
+       - Actualizar estado en hoja Usuarios
+       - Registrar corrección en logs
+       - Incrementar contador de corregidos
+  6. SI coinciden:
+       - Incrementar contador de sin cambios
+  7. Continuar con siguiente usuario
+  
+RETORNAR estadísticas completas
+```
+
+**Ejemplo de uso**:
+```javascript
+// En Editor Apps Script
+function ejecutarMantenimiento() {
+  const resultado = corregirEstadosUsuarios();
+  Logger.log('Usuarios corregidos: ' + resultado.corregidos);
+  Logger.log('Usuarios sin cambios: ' + resultado.sinCambios);
+  Logger.log('Total procesados: ' + resultado.total);
+}
+```
+
+**Casos de uso**:
+1. Después de desplegar fix de timestamps
+2. Semanalmente como mantenimiento preventivo
+3. Cuando un usuario reporte estado incorrecto
+4. Después de restaurar backup de Google Sheets
+
+---
+
+## 🔍 Funciones Críticas Actualizadas (v1.1.0)
+
+### updateUserStatus() v2 - Con Validación de Timestamps
+
+**Firma antigua (v1.0.0)**:
+```javascript
+function updateUserStatus(sheet, email, accion)
+```
+
+**Firma nueva (v1.1.0)**:
+```javascript
+function updateUserStatus(sheet, email, accion, ss, timestamp)
+```
+
+**Cambios**:
+- ✅ Agregados parámetros `ss` (Spreadsheet) y `timestamp`
+- ✅ Validación de eventos más recientes antes de actualizar
+- ✅ Prevención de corrupción por reintentos tardíos
+- ✅ Logging detallado con emojis
+
+**Lógica de validación**:
+```javascript
+// Leer todos los eventos del Log
+const logData = logSheet.getDataRange().getValues();
+
+// Buscar eventos COMPLETADO del mismo usuario
+for (let i = 1; i < logData.length; i++) {
+  if (emailFila === email && estadoFila === 'COMPLETADO') {
+    const eventTime = new Date(logData[i][8]); // Columna última actualización
+    const currentTime = new Date(timestamp);
+    
+    // Si existe evento más reciente, SKIP UPDATE
+    if (eventTime > currentTime) {
+      Logger.log('⚠️ Evento más reciente detectado, omitiendo actualización');
+      return; // No actualizar
+    }
+  }
+}
+
+// Safe to update...
+```
+
+**Impacto**: Previene que reintentos sobrescriban estados actuales con datos antiguos.
+
+---
+
+## 📧 Sistema de Emails Mejorado (v1.1.0)
+
+### enviarLogsPorEmail() v2
+
+**Nuevas secciones agregadas**:
+
+1. **📊 Resumen Ejecutivo**
+   - Estado visual (✅/❌)
+   - Información completa del usuario
+   - Tiempo de procesamiento del reporte
+
+2. **📅 Timeline Visual**
+   ```
+   🟢 08:00 AM  │  ✓ Entrada registrada: 08:45
+   🔵 12:00 PM  │  ✓ Salida a comer: 12:30
+   🟢 01:00 PM  │  ✓ Regreso de comer: 01:15
+   ⚪ 05:00 PM  │  ✗ Salida: Pendiente
+   ```
+
+3. **📈 Métricas Calculadas**
+   - ⏰ Hora de entrada
+   - 🍽️ Tiempo en almuerzo
+   - 💼 Horas trabajadas (estimadas)
+   - 📍 Estado actual
+   - ✓ Jornada completa
+
+4. **🔍 Análisis de Integridad**
+   - Detecta marcaciones faltantes
+   - Valida orden cronológico
+   - Alerta inconsistencias temporales
+
+**Funciones auxiliares nuevas**:
+```javascript
+obtenerInfoUsuario(ss, email)           // Datos del usuario (nombre, rol, ubicación)
+obtenerMarcacionesDelDia(ss, email)     // Todas las marcaciones de hoy
+generarTimelineVisual(marcaciones)      // Timeline con emojis
+calcularMetricasDia(marcaciones)        // Métricas de productividad
+generarAnalisisIntegridad(marcaciones)  // Validaciones de datos
+```
+
+---
+
+## 🎨 UI Updates (v1.1.0)
+
+### Botones de Acceso Rápido
+
+**Reemplazado**: Indicador "Inicio - [hora]"
+
+**Agregados**: 4 botones de acceso rápido a formularios
+
+| Botón | Descripción | URL |
+|-------|-------------|-----|
+| 📄 Constancias | Solicitar constancia laboral | Google Form |
+| 🏖️ Vacaciones | Solicitar días de vacaciones | Google Form |
+| 🎓 Capacitaciones | Inscribirse a cursos | Google Form |
+| 📅 Mis Vacaciones | Consultar días disponibles | Google Sheets |
+
+**Características técnicas**:
+- Diseño consistente con UI existente
+- Hover effects con borde `primary`
+- Target `_blank` (nueva pestaña)
+- Tooltips descriptivos
+- Responsive con `flex-wrap`
+
+**Código limpiado**:
+- ❌ Eliminado elemento `#start-time`
+- ❌ Eliminada función `updateStartTime()`
+- ❌ Eliminado código `sessionStorage.startTimeLabel`
+
+---
+
+**Nota**: Este documento debe actualizarse con cada cambio significativo en la arquitectura o funcionalidad del sistema. Ver [CHANGELOG.md](CHANGELOG.md) para historial detallado de cambios.

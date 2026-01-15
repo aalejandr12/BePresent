@@ -43,6 +43,29 @@ Este proyecto está completamente documentado para facilitar el mantenimiento y 
 
 ## 👨‍💻 Para Desarrolladores
 
+### 📝 [CHANGELOG.md](CHANGELOG.md) ⭐ **NUEVO**
+**¿Cuándo leerlo?** Necesitas saber qué cambió en el sistema.
+
+**Contiene**:
+- 📅 Historial completo de cambios por versión
+- 🐛 Bugs corregidos con explicación detallada
+- ✨ Nuevas funcionalidades agregadas
+- 🔧 Refactorizaciones y mejoras
+- 📊 Estadísticas del proyecto
+- 🔮 Roadmap de próximas versiones
+
+**Última versión**: 1.1.0 (15/01/2026)
+- Fix crítico: Validación timestamps en updateUserStatus()
+- Nueva función: corregirEstadosUsuarios()
+- Mejoras en emails de diagnóstico
+- UI: Botones de acceso rápido a formularios
+
+**Tiempo de lectura**: 10-15 minutos
+
+**⭐ Recomendación**: Leer antes de iniciar desarrollo, actualizar con cada cambio significativo.
+
+---
+
 ### 🏗️ [ARQUITECTURA.md](ARQUITECTURA.md)
 **¿Cuándo leerlo?** Necesitas entender cómo funciona el sistema internamente.
 
