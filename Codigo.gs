@@ -387,12 +387,6 @@ function writeMarcacion(sheet, data, usuario) {
   
   return targetRow;
 }
-    targetRow = sheet.getLastRow();
-    Logger.log('Nueva fila de marcación creada - Fila: ' + targetRow);
-  }
-  
-  return targetRow;
-}
 
 /**
  * Actualiza el estado del usuario en hoja Usuarios.
