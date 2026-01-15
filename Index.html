@@ -381,8 +381,11 @@
         };
 
         const getGreetingPrefix = (hours) => {
+            // Buenos días: 00:00 - 11:59
             if (hours < 12) return 'Buenos días';
-            if (hours < 19) return 'Buenas tardes';
+            // Buenas tardes: 12:00 - 17:59
+            if (hours < 18) return 'Buenas tardes';
+            // Buenas noches: 18:00 - 23:59
             return 'Buenas noches';
         };
 
