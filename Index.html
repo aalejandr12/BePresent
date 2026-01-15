@@ -154,7 +154,10 @@
   #toast.show { display:block; animation: toastIn 220ms ease-out; }
 </style>
 </head>
-<body class="bg-background-light dark:bg-background-dark text-slate-900 dark:text-white min-h-screen flex flex-col items-center justify-center p-6">
+<body class="bg-background-light dark:bg-background-dark text-slate-900 dark:text-white min-h-screen">
+
+<!-- CONTENEDOR PRINCIPAL CON RELATIVE -->
+<div class="relative min-h-screen flex flex-col items-center justify-center p-6">
 
 <div id="view-login" class="w-full view-fade view-visible">
 <div class="w-full max-w-md mx-auto">
@@ -185,11 +188,12 @@
 <p class="text-xs font-medium tracking-wide">© 2026 BePresent • v1.0.0</p>
 </div>
 </div>
-<!-- Logo en esquina inferior derecha -->
-<div class="fixed bottom-6 right-6">
+</div>
+</div>
+
+<!-- LOGO PEGADO A LA DERECHA ABAJO CON ABSOLUTE -->
+<div class="absolute bottom-8 right-8">
 <img src="https://raw.githubusercontent.com/aalejandr12/BePresent/refs/heads/main/Hacemos%20tus%20envios%20faciles.png" alt="Aeropost" class="block w-60 h-auto object-contain rounded-lg shadow-lg border border-slate-700/50"/>
-</div>
-</div>
 </div>
 
 <div id="view-dashboard" class="hidden w-full view-fade view-hidden">
