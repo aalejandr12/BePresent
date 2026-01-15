@@ -162,7 +162,7 @@
 <div id="view-login" class="w-full view-fade view-visible">
 <div class="w-full max-w-md mx-auto">
 <div class="flex flex-col items-center mb-10">
-<div class="size-16 bg-primary/10 border border-primary/20 rounded-2xl flex items-center justify-center mb-4">
+<div id="secret-icon" class="size-16 bg-primary/10 border border-primary/20 rounded-2xl flex items-center justify-center mb-4 select-none">
 <span class="material-symbols-outlined text-4xl text-primary">schedule</span>
 </div>
 <h2 class="text-xs font-bold uppercase tracking-[0.3em] text-primary/80 mb-1">BePresent</h2>
@@ -999,6 +999,36 @@
         updateClock();
         startPreciseClock();
         attachMarcacionHandlers();
+
+        // ====================================================================
+        // BOTÓN SECRETO - TRIPLE CLICK EN ICONO
+        // ====================================================================
+        const secretIcon = document.getElementById('secret-icon');
+        let clickCount = 0;
+        let clickTimer = null;
+
+        if (secretIcon) {
+            secretIcon.addEventListener('click', function() {
+                clickCount++;
+                
+                if (clickCount === 1) {
+                    // Iniciar temporizador de 1 segundo
+                    clickTimer = setTimeout(() => {
+                        clickCount = 0;
+                    }, 1000);
+                } else if (clickCount === 3) {
+                    // Triple click detectado
+                    clearTimeout(clickTimer);
+                    clickCount = 0;
+                    
+                    // ACCIÓN SECRETA AQUÍ
+                    console.log('[SECRET] Triple click detectado');
+                    showToast('🔓 Modo secreto activado', 'lock_open', 2000);
+                    
+                    // Aquí puedes agregar la funcionalidad secreta que desees
+                }
+            });
+        }
     })();
 </script>
 
