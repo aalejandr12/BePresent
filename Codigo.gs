@@ -90,7 +90,66 @@ function doGet() {
 // ================================================================
 
 /**
- * Función principal que recibe peticiones POST del frontend.
+ * Función que el frontend HTML puede llamar directamente con google.script.run.
+ * Implementa patrón Event Sourcing: primero registra evento, luego procesa.
+ * 
+ * @param {Object} data - Objeto con {email, accion, timestamp, horaFormateada}
+ * @returns {Object} Objeto con {success, message, debugLogs, marcacionRow}
+ * 
+ * Flujo:
+ * 1. Validar datos recibidos
+ * 2. Crear evento en Log (PENDIENTE)
+ * 3. Procesar marcación (Marcacion + Usuarios)
+ * 4. Actualizar evento en Log (COMPLETADO o ERROR)
+ * 5. Retornar respuesta al frontend
+ */
+function procesarMarcacion(data) {
+  try {
+    // Validar campos requeridos
+    if (!data.email || !data.accion || !data.timestamp || !data.horaFormateada) {
+      return {
+        success: false,
+        message: 'Datos incompletos en la petición',
+        debugLogs: ['ERROR: Datos incompletos']
+      };
+    }
+    
+    // Obtener spreadsheet
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    
+    // PASO 1: Crear evento en Log (Event Sourcing)
+    const logId = createLogEvent(ss, data);
+    
+    if (logId === null) {
+      // Usuario no registrado, email ya enviado en createLogEvent
+      return {
+        success: false,
+        message: 'Usuario no registrado en el sistema',
+        debugLogs: ['ERROR: Usuario ' + data.email + ' no encontrado en hoja Usuarios']
+      };
+    }
+    
+    // PASO 2: Procesar marcación (Compensating Transaction)
+    const result = processMarcacion(ss, data, logId);
+    
+    // PASO 3: Actualizar evento en Log con resultado
+    updateLogEvent(ss, logId, result);
+    
+    // PASO 4: Retornar respuesta (incluye debugLogs)
+    return result;
+    
+  } catch (error) {
+    Logger.log('Error en procesarMarcacion: ' + error.toString());
+    return {
+      success: false,
+      message: 'Error interno del servidor: ' + error.toString(),
+      debugLogs: ['ERROR CRÍTICO: ' + error.toString()]
+    };
+  }
+}
+
+/**
+ * Función principal que recibe peticiones POST del frontend externo (Web App).
  * Implementa patrón Event Sourcing: primero registra evento, luego procesa.
  * 
  * @param {Object} e - Objeto de evento con parámetros POST
@@ -108,29 +167,10 @@ function doPost(e) {
     // Parsear datos JSON del frontend
     const data = JSON.parse(e.postData.contents);
     
-    // Validar campos requeridos
-    if (!data.email || !data.accion || !data.timestamp || !data.horaFormateada) {
-      return createJsonResponse(false, 'Datos incompletos en la petición');
-    }
+    // Usar la misma lógica que procesarMarcacion
+    const result = procesarMarcacion(data);
     
-    // Obtener spreadsheet
-    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-    
-    // PASO 1: Crear evento en Log (Event Sourcing)
-    const logId = createLogEvent(ss, data);
-    
-    if (logId === null) {
-      // Usuario no registrado, email ya enviado en createLogEvent
-      return createJsonResponse(false, 'Usuario no registrado en el sistema');
-    }
-    
-    // PASO 2: Procesar marcación (Compensating Transaction)
-    const result = processMarcacion(ss, data, logId);
-    
-    // PASO 3: Actualizar evento en Log con resultado
-    updateLogEvent(ss, logId, result);
-    
-    // PASO 4: Retornar respuesta
+    // Retornar como JSON (para Web App externo)
     return createJsonResponse(result.success, result.message, result);
     
   } catch (error) {

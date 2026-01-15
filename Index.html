@@ -857,7 +857,7 @@
             // Enviar a Apps Script
             // Nota: En modo standalone (sin Apps Script), usar fetch al Web App URL
             if (typeof google !== 'undefined' && google.script) {
-                // Modo Apps Script nativo
+                // Modo Apps Script nativo - llamar a procesarMarcacion directamente
                 google.script.run
                     .withSuccessHandler((response) => {
                         handleMarcacionSuccess(response, accion, btn, icon, originalIcon);
@@ -865,7 +865,7 @@
                     .withFailureHandler((error) => {
                         handleMarcacionError(error, accion, btn, icon, originalIcon);
                     })
-                    .doPost({ postData: { contents: JSON.stringify(payload) } });
+                    .procesarMarcacion(payload);
             } else {
                 // Modo Web App (standalone deployment)
                 // URL del Web App: obtener de "Deploy as web app"
