@@ -302,19 +302,48 @@ function writeMarcacion(sheet, data, usuario) {
   const allData = sheet.getDataRange().getValues();
   const today = extraerFecha(data.horaFormateada); // Solo fecha sin hora
   
-  // Buscar fila del día: correo (H) + fecha en columna D
+  Logger.log('=== BÚSQUEDA DE FILA ===');
+  Logger.log('Fecha de hoy extraída: "' + today + '"');
+  Logger.log('Email a buscar: "' + data.email + '"');
+  Logger.log('Total de filas: ' + allData.length);
+  
+  // Buscar fila del día: correo (H) + fecha en cualquier columna de hora
   let targetRow = null;
   
   for (let i = 1; i < allData.length; i++) {
     const rowEmail = allData[i][7]; // Columna H
-    const rowEntrada = allData[i][3]; // Columna D (Hora de Entrada)
     
-    if (rowEmail === data.email && rowEntrada) {
-      const rowDate = extraerFecha(rowEntrada.toString());
+    Logger.log('--- Fila ' + (i + 1) + ' ---');
+    Logger.log('  Email fila: "' + rowEmail + '"');
+    Logger.log('  Email match: ' + (rowEmail === data.email));
+    
+    if (rowEmail === data.email) {
+      Logger.log('  ✓ Email coincide!');
       
-      if (rowDate === today) {
-        targetRow = i + 1; // +1 porque arrays son 0-indexed
-        break;
+      // Buscar fecha en cualquier columna (D, E, F o G)
+      const rowEntrada = allData[i][3]; // Columna D
+      const rowSalidaComer = allData[i][4]; // Columna E
+      const rowRegresoComer = allData[i][5]; // Columna F
+      const rowSalida = allData[i][6]; // Columna G
+      
+      // Usar la primera columna con valor
+      const dateValue = rowEntrada || rowSalidaComer || rowRegresoComer || rowSalida;
+      
+      if (dateValue) {
+        Logger.log('  Valor fecha encontrado: ' + dateValue + ' (tipo: ' + typeof dateValue + ')');
+        const rowDate = extraerFecha(dateValue);
+        Logger.log('  Fecha extraída: "' + rowDate + '"');
+        Logger.log('  Fecha match: ' + (rowDate === today));
+        
+        if (rowDate === today) {
+          targetRow = i + 1; // +1 porque arrays son 0-indexed
+          Logger.log('  ✓✓ FILA ENCONTRADA: ' + targetRow);
+          break;
+        } else {
+          Logger.log('  ✗ Fecha NO coincide (esperado: "' + today + '", obtenido: "' + rowDate + '")');
+        }
+      } else {
+        Logger.log('  ⚠ No hay valores de fecha en ninguna columna');
       }
     }
   }
@@ -326,13 +355,17 @@ function writeMarcacion(sheet, data, usuario) {
     throw new Error('Acción no válida: ' + data.accion);
   }
   
+  Logger.log('Columna objetivo: ' + targetColumn + ' (' + data.accion + ')');
+  
   if (targetRow) {
     // Actualizar fila existente
+    Logger.log('>>> ACTUALIZANDO fila ' + targetRow + ', columna ' + targetColumn);
     sheet.getRange(targetRow, targetColumn).setValue(data.horaFormateada);
     Logger.log('Marcación actualizada - Fila: ' + targetRow + ', Columna: ' + targetColumn);
     
   } else {
     // Crear nueva fila para hoy
+    Logger.log('>>> CREANDO NUEVA FILA');
     const newRow = [
       usuario.codigo,           // A: Código
       usuario.nombre,           // B: Nombre
@@ -348,6 +381,12 @@ function writeMarcacion(sheet, data, usuario) {
     newRow[targetColumn - 1] = data.horaFormateada;
     
     sheet.appendRow(newRow);
+    targetRow = sheet.getLastRow();
+    Logger.log('Nueva fila de marcación creada - Fila: ' + targetRow);
+  }
+  
+  return targetRow;
+}
     targetRow = sheet.getLastRow();
     Logger.log('Nueva fila de marcación creada - Fila: ' + targetRow);
   }
