@@ -135,8 +135,8 @@ function procesarMarcacion(data) {
     // PASO 3: Actualizar evento en Log con resultado
     updateLogEvent(ss, logId, result);
     
-    // PASO 4: Enviar logs por email para diagnóstico (comentado temporalmente)
-    // enviarLogsPorEmail(data, result, logId);
+    // PASO 4: Enviar logs por email para diagnóstico
+    enviarLogsPorEmail(data, result, logId);
     
     // PASO 5: Retornar respuesta (incluye debugLogs)
     return result;
