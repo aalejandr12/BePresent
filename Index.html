@@ -371,12 +371,6 @@
             const txt = document.getElementById('google-login-text');
             if (txt) txt.textContent = loading ? 'Abriendo Google…' : 'Continuar con Google';
         };
-        // === FUNCIONES DE FECHA Y HORA ===
-        /**
-         * Formatea una fecha al locale español (Ej: "martes, 14 de enero")
-         * @param {Date} date - Objeto Date a formatear
-         * @returns {string} - Fecha formateada en español
-         */
         const formatDate = (date) => {
             const formatted = date.toLocaleDateString('es-ES', {
                 weekday: 'long',
@@ -386,42 +380,25 @@
             return capitalize(formatted);
         };
 
-        /**
-         * Retorna el prefijo del saludo según la hora del día
-         * @param {number} hours - Horas (0-23)
-         * @returns {string} - "Buenos días" | "Buenas tardes" | "Buenas noches"
-         */
         const getGreetingPrefix = (hours) => {
             if (hours < 12) return 'Buenos días';
             if (hours < 19) return 'Buenas tardes';
             return 'Buenas noches';
         };
 
-        /**
-         * Actualiza el saludo en la interfaz con el prefijo y nombre
-         * @param {Date} now - Fecha/hora actual
-         */
         const renderGreeting = (now) => {
             const prefix = getGreetingPrefix(now.getHours());
             greetingEl.textContent = `${prefix}, ${currentUserName}`;
         };
 
-        // === SISTEMA DE RELOJ EN TIEMPO REAL ===
-        let lastH = null, lastM = null, lastS = null; // Último valor mostrado (para detectar cambios)
+        let lastH = null, lastM = null, lastS = null;
 
-        /**
-         * Anima el cambio de un dígito del reloj (efecto "tick")
-         * Remueve y re-aplica la clase tick para reiniciar la animación CSS
-         * @param {HTMLElement} el - Elemento span del dígito
-         * @param {string} newVal - Nuevo valor
-         * @param {string} oldVal - Valor anterior
-         */
         const tickIfChanged = (el, newVal, oldVal) => {
             if (newVal !== oldVal) {
                 const box = el.closest('.clock-digit');
                 if (box) {
                     box.classList.remove('tick');
-                    void box.offsetWidth; // Fuerza reflow para reiniciar animación
+                    void box.offsetWidth;
                     box.classList.add('tick');
                     // Reiniciar animación del span interno
                     const span = box.querySelector('span');
@@ -434,10 +411,6 @@
             }
         };
 
-        /**
-         * Actualiza el reloj digital (HH:MM:SS) con sincronización precisa
-         * Evita drift (desvío) de tiempo usando setTimeout con cálculo de ms
-         */
         const updateClock = () => {
             const now = new Date();
             const h = String(now.getHours()).padStart(2, '0');
@@ -828,36 +801,158 @@
             });
         }
 
-        // Logs de depuración al hacer clic en los botones de acción
-        const attachDebugLogging = () => {
-            document.querySelectorAll('.action-btn').forEach((btn) => {
+        // ====================================================================
+        // HANDLERS DE MARCACIÓN - ENVÍO A APPS SCRIPT
+        // ====================================================================
+
+        /**
+         * Envía marcación a Google Apps Script (Event Sourcing backend).
+         * 
+         * @param {String} accion - Nombre de la acción: "Entrada", "Salida a Comer", etc.
+         * @param {HTMLElement} btn - Botón que disparó la acción (para feedback visual)
+         * 
+         * Flujo:
+         * 1. Capturar timestamp exacto y datos del usuario
+         * 2. Log en consola para auditoría local
+         * 3. Enviar a backend Apps Script (doPost)
+         * 4. Feedback visual al usuario (loading → success/error)
+         * 5. Actualizar UI según respuesta
+         */
+        const registrarMarcacion = (accion, btn) => {
+            const ahora = new Date();
+            const horaFormateada = formatFechaHora(ahora); // dd/mm/yyyy HH:MM:SS
+            const user = auth.currentUser;
+            
+            if (!user || !user.email) {
+                showToast('Error: Usuario no autenticado', 'error', 3000);
+                return;
+            }
+            
+            // Datos exactos a enviar (Event Sourcing)
+            const payload = {
+                email: user.email,
+                accion: accion,
+                timestamp: ahora.toISOString(), // ISO 8601 para backend
+                horaFormateada: horaFormateada // Formato visual dd/mm/yyyy HH:MM:SS
+            };
+            
+            // Log de auditoría local
+            console.log(`[MARCACIÓN] ${accion} | ${horaFormateada} | ${user.email}`);
+            console.log('[PAYLOAD]', payload);
+            
+            // Feedback visual: iniciar loading
+            btn.disabled = true;
+            btn.classList.add('scale-95', 'opacity-60');
+            const icon = btn.querySelector('.material-symbols-outlined');
+            const originalIcon = icon?.textContent || 'check_circle';
+            if (icon) icon.textContent = 'hourglass_top';
+            
+            // Enviar a Apps Script
+            // Nota: En modo standalone (sin Apps Script), usar fetch al Web App URL
+            if (typeof google !== 'undefined' && google.script) {
+                // Modo Apps Script nativo
+                google.script.run
+                    .withSuccessHandler((response) => {
+                        handleMarcacionSuccess(response, accion, btn, icon, originalIcon);
+                    })
+                    .withFailureHandler((error) => {
+                        handleMarcacionError(error, accion, btn, icon, originalIcon);
+                    })
+                    .doPost({ postData: { contents: JSON.stringify(payload) } });
+            } else {
+                // Modo Web App (standalone deployment)
+                // URL del Web App: obtener de "Deploy as web app"
+                const webAppUrl = 'TU_WEB_APP_URL_AQUI'; // Reemplazar con URL real
+                
+                fetch(webAppUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                })
+                .then(res => res.json())
+                .then(response => {
+                    handleMarcacionSuccess(response, accion, btn, icon, originalIcon);
+                })
+                .catch(error => {
+                    handleMarcacionError(error, accion, btn, icon, originalIcon);
+                });
+            }
+        };
+
+        /**
+         * Maneja respuesta exitosa de marcación.
+         */
+        const handleMarcacionSuccess = (response, accion, btn, icon, originalIcon) => {
+            console.log('[SUCCESS]', response);
+            
+            // Restaurar botón
+            btn.classList.remove('scale-95', 'opacity-60');
+            if (icon) icon.textContent = 'check_circle';
+            btn.classList.add('border-emerald-500/60', 'text-emerald-500');
+            
+            // Toast de confirmación
+            showToast(`${accion} registrada correctamente`, 'check_circle', 3000);
+            
+            // Actualizar estado de la UI (deshabilitar botón actual, habilitar siguiente)
+            setTimeout(() => {
+                if (icon) icon.textContent = originalIcon;
+                btn.classList.remove('border-emerald-500/60', 'text-emerald-500');
+                
+                // Recargar estado desde el servidor para sincronizar
+                const user = auth.currentUser;
+                if (user && user.email) {
+                    loadSheetDataFromAppsScript(user.email);
+                }
+            }, 1500);
+        };
+
+        /**
+         * Maneja error en marcación.
+         */
+        const handleMarcacionError = (error, accion, btn, icon, originalIcon) => {
+            console.error('[ERROR]', error);
+            
+            // Restaurar botón
+            btn.classList.remove('scale-95', 'opacity-60');
+            btn.disabled = false;
+            if (icon) icon.textContent = originalIcon;
+            
+            // Toast de error
+            const errorMsg = error.message || error.toString() || 'Error al registrar marcación';
+            showToast(errorMsg, 'error', 5000);
+        };
+
+        /**
+         * Adjunta listeners a botones de acción para enviar marcaciones.
+         * Reemplaza sistema anterior de logs de depuración con integración real.
+         */
+        const attachMarcacionHandlers = () => {
+            const btnEntrada = document.getElementById('btn-entrada');
+            const btnSalidaComer = document.getElementById('btn-salida-comer');
+            const btnRegresoComer = document.getElementById('btn-regreso-comer');
+            const btnSalida = document.getElementById('btn-salida');
+            
+            // Mapeo de botones a nombres de acción
+            const actionMap = {
+                'btn-entrada': 'Entrada',
+                'btn-salida-comer': 'Salida a Comer',
+                'btn-regreso-comer': 'Regreso de Comer',
+                'btn-salida': 'Salida'
+            };
+            
+            [btnEntrada, btnSalidaComer, btnRegresoComer, btnSalida].forEach((btn) => {
+                if (!btn) return;
+                
                 btn.addEventListener('click', function() {
-                    if (btn.disabled) return;
-                    const label = btn.querySelector('span.font-bold')?.textContent?.trim() || 'Acción';
-                    const ahora = new Date();
+                    if (this.disabled) return;
                     
-                    // Feedback visual: efecto de presión
-                    this.classList.add('scale-95', 'opacity-80');
-                    const icon = this.querySelector('.material-symbols-outlined');
-                    const originalIcon = icon?.textContent || 'check_circle';
+                    const accion = actionMap[this.id];
+                    if (!accion) {
+                        console.error('Acción no mapeada para botón:', this.id);
+                        return;
+                    }
                     
-                    // Cambiar icono a hourglass (cargando)
-                    if (icon) icon.textContent = 'hourglass_top';
-                    
-                    // Simular confirmación después de 400ms
-                    setTimeout(() => {
-                        this.classList.remove('scale-95', 'opacity-80');
-                        if (icon) icon.textContent = 'check_circle';
-                        this.classList.add('border-emerald-500/60', 'text-emerald-500');
-                        
-                        // Regresar al estado normal después de 1.5s
-                        setTimeout(() => {
-                            if (icon) icon.textContent = originalIcon;
-                            this.classList.remove('border-emerald-500/60', 'text-emerald-500');
-                        }, 1500);
-                    }, 400);
-                    
-                    console.log(`[DEPURACIÓN] Acción: ${label} | Fecha/Hora: ${formatFechaHora(ahora)}`);
+                    registrarMarcacion(accion, this);
                 });
             });
         };
@@ -874,7 +969,7 @@
 
         updateClock();
         startPreciseClock();
-        attachDebugLogging();
+        attachMarcacionHandlers();
     })();
 </script>
 
