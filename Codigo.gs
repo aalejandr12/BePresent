@@ -362,7 +362,8 @@ function procesaMarcacionInternal(ss, data, logId) {
     const writeMarcacionResult = writeMarcacion(marcacionSheet, data, usuario);
     
     // TRANSACCIÓN 2: Actualizar estado en Usuarios
-    updateUserStatus(usuariosSheet, data.email, data.accion);
+    // Pasar ss y timestamp para validar que no haya eventos más recientes
+    updateUserStatus(usuariosSheet, data.email, data.accion, ss, data.timestamp);
     
     return {
       success: true,
@@ -511,32 +512,74 @@ function writeMarcacion(sheet, data, usuario) {
 
 /**
  * Actualiza el estado del usuario en hoja Usuarios.
+ * IMPORTANTE: Solo actualiza si el timestamp es más reciente que eventos anteriores
+ * para evitar que reintentos sobreescriban estados más actuales.
  * 
  * @param {Sheet} sheet - Hoja Usuarios
  * @param {String} email - Correo del usuario
  * @param {String} accion - Acción realizada (Entrada, Salida, etc.)
+ * @param {Spreadsheet} ss - Objeto Spreadsheet (para validar timestamps)
+ * @param {Date} timestamp - Timestamp del evento actual
  * 
  * Columnas Usuarios:
  * A: Código | B: Nombre | C: Estado | D: Ubicación | E: Correo
  */
-function updateUserStatus(sheet, email, accion) {
-  const data = sheet.getDataRange().getValues();
-  
-  // Buscar usuario por correo (columna E)
-  for (let i = 1; i < data.length; i++) {
-    if (data[i][4] === email) { // Columna E (0-indexed = 4)
-      const rowIndex = i + 1;
+function updateUserStatus(sheet, email, accion, ss, timestamp) {
+  try {
+    // VALIDACIÓN CRÍTICA: Verificar que no haya eventos más recientes COMPLETADOS
+    const logSheet = ss.getSheetByName(SHEET_NAMES.LOG);
+    const logData = logSheet.getDataRange().getValues();
+    
+    // Buscar eventos más recientes del mismo usuario que estén COMPLETADOS
+    let hayEventoMasReciente = false;
+    
+    for (let i = 1; i < logData.length; i++) {
+      const rowEmail = logData[i][2];        // Columna C: Email
+      const rowTimestamp = logData[i][1];    // Columna B: Timestamp
+      const rowEstado = logData[i][6];       // Columna G: Estado
       
-      // Actualizar estado (columna C)
-      const newState = ACTION_TO_STATE[accion];
-      sheet.getRange(rowIndex, 3).setValue(newState);
-      
-      // Actualizar ubicación (columna D)
-      sheet.getRange(rowIndex, 4).setValue(CONFIG.DEFAULT_LOCATION);
-      
-      Logger.log('Estado de usuario actualizado - Email: ' + email + ', Nuevo estado: ' + newState);
-      break;
+      if (rowEmail === email && rowEstado === 'COMPLETADO') {
+        // Comparar timestamps
+        const eventTime = new Date(rowTimestamp);
+        const currentTime = new Date(timestamp);
+        
+        if (eventTime > currentTime) {
+          hayEventoMasReciente = true;
+          Logger.log('⚠️ SKIP updateUserStatus - Hay evento más reciente para ' + email + 
+                    ' (Actual: ' + currentTime.toISOString() + ', Más reciente: ' + eventTime.toISOString() + ')');
+          break;
+        }
+      }
     }
+    
+    // Si hay evento más reciente, NO actualizar estado (evita sobreescribir)
+    if (hayEventoMasReciente) {
+      Logger.log('⏭️ Estado de usuario NO actualizado (hay eventos más recientes) - Email: ' + email);
+      return;
+    }
+    
+    // Buscar usuario por correo (columna E)
+    const data = sheet.getDataRange().getValues();
+    
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][4] === email) { // Columna E (0-indexed = 4)
+        const rowIndex = i + 1;
+        
+        // Actualizar estado (columna C)
+        const newState = ACTION_TO_STATE[accion];
+        sheet.getRange(rowIndex, 3).setValue(newState);
+        
+        // Actualizar ubicación (columna D)
+        sheet.getRange(rowIndex, 4).setValue(CONFIG.DEFAULT_LOCATION);
+        
+        Logger.log('✅ Estado de usuario actualizado - Email: ' + email + ', Nuevo estado: ' + newState + 
+                  ' (Timestamp: ' + new Date(timestamp).toISOString() + ')');
+        break;
+      }
+    }
+  } catch (error) {
+    Logger.log('❌ ERROR en updateUserStatus: ' + error.toString());
+    // No lanzar error para no romper flujo
   }
 }
 
