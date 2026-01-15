@@ -244,12 +244,26 @@
 </button>
 </div>
 <div class="mt-16 pt-8 border-t border-slate-200 dark:border-slate-800/60 flex justify-between items-center text-slate-500 dark:text-slate-500">
-<div class="flex items-center gap-4">
-<div class="flex flex-col">
-<span class="text-[10px] font-bold uppercase tracking-wider">Inicio</span>
-<span id="start-time" class="text-sm font-bold text-slate-700 dark:text-slate-300">--:--</span>
+<!-- Botones de acceso rápido a formularios -->
+<div class="flex items-center gap-2 flex-wrap">
+<a href="https://docs.google.com/forms/d/e/1FAIpQLSewfIgdgGWnKRyRzboETSwy6nV3PX_wia9niHEWnvmGHyVANQ/viewform" target="_blank" rel="noopener noreferrer" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-primary hover:text-primary transition-all text-xs font-medium hover:bg-primary/5" title="Solicitar constancia laboral">
+<span class="material-symbols-outlined text-base">description</span>
+<span>Constancias</span>
+</a>
+<a href="https://docs.google.com/forms/d/e/1FAIpQLSerlga9YVNZqDtC_2iFCsk7MPtVn6qbvBpn4AbyPgAf9axbdQ/viewform" target="_blank" rel="noopener noreferrer" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-primary hover:text-primary transition-all text-xs font-medium hover:bg-primary/5" title="Solicitar vacaciones">
+<span class="material-symbols-outlined text-base">beach_access</span>
+<span>Vacaciones</span>
+</a>
+<a href="https://docs.google.com/forms/d/e/1FAIpQLSeszXE4xvXFmjzHK9G7jl_qC-vLUiWYpHG8xulpjhHErctOog/viewform" target="_blank" rel="noopener noreferrer" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-primary hover:text-primary transition-all text-xs font-medium hover:bg-primary/5" title="Inscribirme a capacitaciones">
+<span class="material-symbols-outlined text-base">school</span>
+<span>Capacitaciones</span>
+</a>
+<a href="https://docs.google.com/spreadsheets/d/1B3Bi0Xew6h7kfMfusP4Ym0Jw-8rY1yUSgbot62K7zKs/edit?gid=0#gid=0" target="_blank" rel="noopener noreferrer" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-primary hover:text-primary transition-all text-xs font-medium hover:bg-primary/5" title="Ver mis días de vacaciones disponibles">
+<span class="material-symbols-outlined text-base">event_available</span>
+<span>Mis Vacaciones</span>
+</a>
 </div>
-</div>
+<!-- Perfil y logout -->
 <div class="flex items-center gap-3 ml-auto">
 <div class="flex items-center gap-2 group cursor-pointer" id="user-profile">
 <div id="user-avatar" class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-8 ring-2 ring-slate-100 dark:ring-slate-800" style="background-image: url('https://via.placeholder.com/64x64?text=Foto');"></div>
@@ -291,8 +305,7 @@
         const greetingEl = document.getElementById('greeting');
         const dateEl = document.getElementById('current-date');
         
-        // Hora de entrada y perfil de usuario
-        const startTimeEl = document.getElementById('start-time');
+        // Perfil de usuario
         const userNameEl = document.getElementById('user-name');
         const userRoleEl = document.getElementById('user-role');
         const userAvatarEl = document.getElementById('user-avatar');
@@ -445,13 +458,6 @@
             userRoleEl.textContent = role || 'Cargo';
             if (avatarUrl) {
                 userAvatarEl.style.backgroundImage = `url('${avatarUrl}')`;
-            }
-        };
-
-        const updateStartTime = (timeLabel) => {
-            startTimeEl.textContent = timeLabel || '--:--';
-            if (timeLabel && timeLabel !== '--:--') {
-                sessionStorage.setItem('startTimeLabel', timeLabel);
             }
         };
 
@@ -681,8 +687,6 @@
         const resetSessionUi = () => {
             updateUserGreeting('Nombre');
             updateUserProfile('Nombre Apellido', 'Cargo', "https://via.placeholder.com/64x64?text=Foto");
-            updateStartTime('--:--');
-            sessionStorage.removeItem('startTimeLabel');
             applyStatusValue('entrada', null);
             applyStatusValue('salidaComer', null);
             applyStatusValue('regresoComer', null);
@@ -734,8 +738,6 @@
                     const name = safeDisplayName(user);
                     updateUserGreeting(name);
                     updateUserProfile(name, email, user.photoURL);
-                    const saved = sessionStorage.getItem('startTimeLabel');
-                    if (saved) updateStartTime(saved);
                     
                     // Mantener login visible hasta que carguen los datos
                     setLoginLoading(true);
@@ -772,8 +774,6 @@
                     const name = safeDisplayName(user);
                     updateUserGreeting(name);
                     updateUserProfile(name, email, user.photoURL);
-                    const startLabel = now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-                    updateStartTime(startLabel);
                     
                     // Mantener spinner mientras carga los datos
                     loadSheetDataFromAppsScript(email, () => {
