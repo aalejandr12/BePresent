@@ -135,7 +135,10 @@ function procesarMarcacion(data) {
     // PASO 3: Actualizar evento en Log con resultado
     updateLogEvent(ss, logId, result);
     
-    // PASO 4: Retornar respuesta (incluye debugLogs)
+    // PASO 4: Enviar logs por email para diagnóstico
+    enviarLogsPorEmail(data, result, logId);
+    
+    // PASO 5: Retornar respuesta (incluye debugLogs)
     return result;
     
   } catch (error) {
@@ -676,6 +679,62 @@ BePresent v1.0.0 - Sistema de Control de Asistencia
   
   MailApp.sendEmail(ADMIN_EMAIL, subject, body);
   Logger.log('Email enviado: Máximo de reintentos - ID ' + eventRow[0]);
+}
+
+/**
+ * Envía logs de diagnóstico por email después de cada marcación.
+ * Útil para diagnosticar problemas cuando los logs no son visibles.
+ * 
+ * @param {Object} data - Datos de la marcación
+ * @param {Object} result - Resultado del procesamiento
+ * @param {number} logId - ID del evento en Log
+ */
+function enviarLogsPorEmail(data, result, logId) {
+  try {
+    const subject = '🔍 BePresent - Logs de Diagnóstico: ' + data.accion;
+    
+    let body = `
+MARCACIÓN REGISTRADA DESDE FRONTEND
+====================================
+
+📋 DATOS RECIBIDOS:
+• Email: ${data.email}
+• Acción: ${data.accion}
+• Hora Formateada: ${data.horaFormateada}
+• Timestamp: ${data.timestamp}
+• ID Evento Log: ${logId}
+
+✅ RESULTADO:
+• Success: ${result.success}
+• Message: ${result.message}
+• Fila Afectada: ${result.marcacionRow || 'N/A'}
+${result.error ? '• Error: ' + result.error : ''}
+
+🔍 LOGS DE DIAGNÓSTICO DETALLADOS:
+====================================
+
+`;
+    
+    if (result.debugLogs && result.debugLogs.length > 0) {
+      result.debugLogs.forEach(function(log) {
+        body += log + '\n';
+      });
+    } else {
+      body += '⚠️ No hay debugLogs disponibles\n';
+    }
+    
+    body += `
+====================================
+Enviado automáticamente por BePresent v1.0.0
+Fecha de envío: ${new Date().toLocaleString('es-ES', { timeZone: 'America/Guatemala' })}
+`;
+    
+    MailApp.sendEmail(ADMIN_EMAIL, subject, body);
+    Logger.log('Email de diagnóstico enviado a ' + ADMIN_EMAIL);
+    
+  } catch (error) {
+    Logger.log('Error al enviar email de diagnóstico: ' + error.toString());
+  }
 }
 
 // ================================================================
