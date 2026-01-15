@@ -43,7 +43,27 @@ Este proyecto está completamente documentado para facilitar el mantenimiento y 
 
 ## 👨‍💻 Para Desarrolladores
 
-### 📝 [CHANGELOG.md](CHANGELOG.md) ⭐ **NUEVO**
+### � [ESTRUCTURA_PROYECTO.md](ESTRUCTURA_PROYECTO.md) ⭐ **NUEVO**
+**¿Cuándo leerlo?** Necesitas ver el panorama completo del proyecto.
+
+**Contiene**:
+- 🗂️ Árbol completo de archivos con líneas de código
+- 📄 Descripción detallada de cada archivo (qué líneas contienen qué)
+- 📊 Estructura de Google Sheets (3 hojas)
+- 🔄 Flujo de datos completo con diagramas
+- 📊 Estadísticas del proyecto (LOC, funciones, commits)
+- 🎯 Patrones de diseño implementados
+- 🔐 Configuración de seguridad
+- 🚀 Deployment checklist
+- 🔮 Roadmap de próximas versiones
+
+**Tiempo de lectura**: 15-20 minutos
+
+**⭐ Recomendación**: Leer primero para entender el panorama completo antes de profundizar en otros docs.
+
+---
+
+### �📝 [CHANGELOG.md](CHANGELOG.md) ⭐ **NUEVO**
 **¿Cuándo leerlo?** Necesitas saber qué cambió en el sistema.
 
 **Contiene**:
