@@ -781,56 +781,362 @@ BePresent v1.0.0 - Sistema de Control de Asistencia
  * Envía logs de diagnóstico por email después de cada marcación.
  * Útil para diagnosticar problemas cuando los logs no son visibles.
  * 
+ * Mejoras v1.1:
+ * - Resumen ejecutivo con tiempo de procesamiento
+ * - Timeline visual de marcaciones del día
+ * - Información completa del usuario (nombre, rol, ubicación)
+ * - Estado antes/después de la marcación
+ * - Análisis de integridad (detecta marcaciones faltantes)
+ * - Métricas calculadas (horas trabajadas, tiempo en break)
+ * 
  * @param {Object} data - Datos de la marcación
  * @param {Object} result - Resultado del procesamiento
  * @param {number} logId - ID del evento en Log
  */
 function enviarLogsPorEmail(data, result, logId) {
   try {
-    const subject = '🔍 BePresent - Logs de Diagnóstico: ' + data.accion;
+    const tiempoInicio = new Date().getTime();
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    
+    // Obtener información completa del usuario
+    const usuarioInfo = obtenerInfoUsuario(ss, data.email);
+    
+    // Obtener todas las marcaciones del día para contexto
+    const marcacionesHoy = obtenerMarcacionesDelDia(ss, data.email);
+    
+    // Calcular métricas
+    const metricas = calcularMetricasDia(marcacionesHoy);
+    
+    // Determinar estado del sistema
+    const estadoIcon = result.success ? '✅' : '❌';
+    const estadoTexto = result.success ? 'EXITOSA' : 'FALLIDA';
+    
+    const subject = `${estadoIcon} BePresent - ${data.accion} [${estadoTexto}]`;
     
     let body = `
-MARCACIÓN REGISTRADA DESDE FRONTEND
-====================================
+╔════════════════════════════════════════════════════════════════╗
+║           REPORTE DE MARCACIÓN - BePresent v1.0.0              ║
+╚════════════════════════════════════════════════════════════════╝
 
-📋 DATOS RECIBIDOS:
-• Email: ${data.email}
-• Acción: ${data.accion}
-• Hora Formateada: ${data.horaFormateada}
-• Timestamp: ${data.timestamp}
-• ID Evento Log: ${logId}
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃  📊 RESUMEN EJECUTIVO                                        ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 
-✅ RESULTADO:
-• Success: ${result.success}
-• Message: ${result.message}
-• Fila Afectada: ${result.marcacionRow || 'N/A'}
-${result.error ? '• Error: ' + result.error : ''}
+Estado:            ${estadoIcon} ${estadoTexto}
+Acción:            ${data.accion}
+Usuario:           ${usuarioInfo.nombre} (${usuarioInfo.rol})
+Email:             ${data.email}
+Ubicación:         ${usuarioInfo.ubicacion}
+Fecha/Hora:        ${data.horaFormateada}
+ID Evento Log:     #${logId}
+Fila Marcacion:    ${result.marcacionRow || 'N/A'}
+${result.error ? '⚠️ Error: ' + result.error : ''}
 
-🔍 LOGS DE DIAGNÓSTICO DETALLADOS:
-====================================
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃  📅 TIMELINE DE MARCACIONES DEL DÍA                          ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 
+${generarTimelineVisual(marcacionesHoy)}
+
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃  📈 MÉTRICAS CALCULADAS                                      ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+⏰ Hora de entrada:        ${metricas.horaEntrada || 'N/A'}
+🍽️  Tiempo en almuerzo:     ${metricas.tiempoAlmuerzo || 'N/A'}
+💼 Horas trabajadas (est.): ${metricas.horasTrabajadas || 'N/A'}
+📍 Estado actual:           ${metricas.estadoActual || 'Pendiente entrada'}
+✓  Jornada completa:        ${metricas.jornadaCompleta ? 'Sí ✓' : 'No ✗'}
+
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃  🔍 ANÁLISIS DE INTEGRIDAD                                   ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+${generarAnalisisIntegridad(marcacionesHoy)}
+
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃  🔧 LOGS TÉCNICOS DE DIAGNÓSTICO                             ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+📋 Datos recibidos del frontend:
+   • Email: ${data.email}
+   • Acción: ${data.accion}
+   • Timestamp ISO: ${data.timestamp}
+   • Hora formateada: ${data.horaFormateada}
+
+💾 Operaciones en base de datos:
 `;
     
     if (result.debugLogs && result.debugLogs.length > 0) {
       result.debugLogs.forEach(function(log) {
-        body += log + '\n';
+        body += '   ' + log + '\n';
       });
     } else {
-      body += '⚠️ No hay debugLogs disponibles\n';
+      body += '   ⚠️ No hay debugLogs disponibles\n';
     }
     
+    const tiempoFin = new Date().getTime();
+    const tiempoProcesamiento = tiempoFin - tiempoInicio;
+    
     body += `
-====================================
-Enviado automáticamente por BePresent v1.0.0
-Fecha de envío: ${new Date().toLocaleString('es-ES', { timeZone: 'America/Guatemala' })}
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃  ⚡ RENDIMIENTO                                               ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+
+Tiempo de procesamiento: ${tiempoProcesamiento}ms
+Generación de reporte:   ${new Date().toLocaleString('es-ES', { timeZone: 'America/Guatemala' })}
+
+────────────────────────────────────────────────────────────────
+BePresent v1.0.0 - Sistema de Control de Asistencia
+Reporte automático generado por el sistema
+────────────────────────────────────────────────────────────────
 `;
     
     MailApp.sendEmail(ADMIN_EMAIL, subject, body);
-    Logger.log('Email de diagnóstico enviado a ' + ADMIN_EMAIL);
+    Logger.log('✉️ Email de diagnóstico enviado a ' + ADMIN_EMAIL + ' (Procesamiento: ' + tiempoProcesamiento + 'ms)');
     
   } catch (error) {
-    Logger.log('Error al enviar email de diagnóstico: ' + error.toString());
+    Logger.log('❌ Error al enviar email de diagnóstico: ' + error.toString());
+    // Enviar email de fallback con error
+    try {
+      MailApp.sendEmail(ADMIN_EMAIL, 
+        '⚠️ BePresent - Error al generar reporte',
+        'Error al generar reporte de diagnóstico:\n\n' + error.toString() + '\n\nDatos originales:\n' + JSON.stringify(data, null, 2)
+      );
+    } catch (e) {
+      Logger.log('❌ Error crítico al enviar email de fallback: ' + e.toString());
+    }
   }
+}
+
+/**
+ * Obtiene información completa del usuario desde la hoja Usuarios.
+ * 
+ * @param {Spreadsheet} ss - Spreadsheet activo
+ * @param {string} email - Email del usuario
+ * @returns {Object} Información del usuario {nombre, rol, ubicacion, estado}
+ */
+function obtenerInfoUsuario(ss, email) {
+  try {
+    const usuariosSheet = ss.getSheetByName(SHEET_NAMES.USUARIOS);
+    const data = usuariosSheet.getDataRange().getValues();
+    
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][0].toLowerCase() === email.toLowerCase()) {
+        return {
+          nombre: data[i][1] || 'N/A',
+          rol: data[i][2] || 'N/A',
+          ubicacion: data[i][3] || 'Home Office',
+          estado: data[i][4] || 'Offline'
+        };
+      }
+    }
+  } catch (error) {
+    Logger.log('⚠️ Error al obtener info del usuario: ' + error.toString());
+  }
+  
+  return {
+    nombre: 'Desconocido',
+    rol: 'N/A',
+    ubicacion: 'N/A',
+    estado: 'N/A'
+  };
+}
+
+/**
+ * Obtiene todas las marcaciones del día actual para un usuario.
+ * 
+ * @param {Spreadsheet} ss - Spreadsheet activo
+ * @param {string} email - Email del usuario
+ * @returns {Object} Objeto con las marcaciones {entrada, salidaComer, regresoComer, salida}
+ */
+function obtenerMarcacionesDelDia(ss, email) {
+  try {
+    const marcacionSheet = ss.getSheetByName(SHEET_NAMES.MARCACION);
+    const data = marcacionSheet.getDataRange().getValues();
+    const hoy = extraerFecha(new Date());
+    
+    for (let i = 1; i < data.length; i++) {
+      const emailFila = data[i][1];
+      const fechaFila = extraerFecha(data[i][2]);
+      
+      if (emailFila.toLowerCase() === email.toLowerCase() && fechaFila === hoy) {
+        return {
+          entrada: data[i][3] || null,
+          salidaComer: data[i][4] || null,
+          regresoComer: data[i][5] || null,
+          salida: data[i][6] || null
+        };
+      }
+    }
+  } catch (error) {
+    Logger.log('⚠️ Error al obtener marcaciones del día: ' + error.toString());
+  }
+  
+  return {
+    entrada: null,
+    salidaComer: null,
+    regresoComer: null,
+    salida: null
+  };
+}
+
+/**
+ * Genera un timeline visual de las marcaciones del día.
+ * 
+ * @param {Object} marcaciones - Objeto con las marcaciones del día
+ * @returns {string} Timeline formateado con emojis
+ */
+function generarTimelineVisual(marcaciones) {
+  let timeline = '';
+  
+  if (marcaciones.entrada) {
+    timeline += `🟢 08:00 AM  │  ✓ Entrada registrada: ${extraerHora(marcaciones.entrada)}\n`;
+  } else {
+    timeline += `⚪ 08:00 AM  │  ✗ Entrada: Pendiente\n`;
+  }
+  
+  if (marcaciones.salidaComer) {
+    timeline += `🔵 12:00 PM  │  ✓ Salida a comer: ${extraerHora(marcaciones.salidaComer)}\n`;
+  } else {
+    timeline += `⚪ 12:00 PM  │  ✗ Salida a comer: ${marcaciones.entrada ? 'Pendiente' : 'N/A'}\n`;
+  }
+  
+  if (marcaciones.regresoComer) {
+    timeline += `🟢 01:00 PM  │  ✓ Regreso de comer: ${extraerHora(marcaciones.regresoComer)}\n`;
+  } else {
+    timeline += `⚪ 01:00 PM  │  ✗ Regreso de comer: ${marcaciones.salidaComer ? 'Pendiente' : 'N/A'}\n`;
+  }
+  
+  if (marcaciones.salida) {
+    timeline += `🔴 05:00 PM  │  ✓ Salida: ${extraerHora(marcaciones.salida)}\n`;
+  } else {
+    timeline += `⚪ 05:00 PM  │  ✗ Salida: ${marcaciones.regresoComer ? 'Pendiente' : 'N/A'}\n`;
+  }
+  
+  return timeline || '⚪ Sin marcaciones registradas hoy';
+}
+
+/**
+ * Calcula métricas del día basándose en las marcaciones.
+ * 
+ * @param {Object} marcaciones - Objeto con las marcaciones del día
+ * @returns {Object} Métricas calculadas
+ */
+function calcularMetricasDia(marcaciones) {
+  const metricas = {
+    horaEntrada: null,
+    tiempoAlmuerzo: null,
+    horasTrabajadas: null,
+    estadoActual: null,
+    jornadaCompleta: false
+  };
+  
+  try {
+    if (marcaciones.entrada) {
+      metricas.horaEntrada = extraerHora(marcaciones.entrada);
+      
+      // Calcular tiempo de almuerzo
+      if (marcaciones.salidaComer && marcaciones.regresoComer) {
+        const salidaDate = new Date(marcaciones.salidaComer);
+        const regresoDate = new Date(marcaciones.regresoComer);
+        const diffMs = regresoDate - salidaDate;
+        const diffMins = Math.round(diffMs / 60000);
+        metricas.tiempoAlmuerzo = diffMins + ' minutos';
+      }
+      
+      // Calcular horas trabajadas (estimado)
+      if (marcaciones.salida) {
+        const entradaDate = new Date(marcaciones.entrada);
+        const salidaDate = new Date(marcaciones.salida);
+        let diffMs = salidaDate - entradaDate;
+        
+        // Restar tiempo de almuerzo si aplica
+        if (marcaciones.salidaComer && marcaciones.regresoComer) {
+          const almuerzoMs = new Date(marcaciones.regresoComer) - new Date(marcaciones.salidaComer);
+          diffMs -= almuerzoMs;
+        }
+        
+        const horas = Math.floor(diffMs / 3600000);
+        const minutos = Math.floor((diffMs % 3600000) / 60000);
+        metricas.horasTrabajadas = horas + 'h ' + minutos + 'min';
+        metricas.jornadaCompleta = true;
+      } else if (marcaciones.regresoComer) {
+        metricas.horasTrabajadas = 'En progreso...';
+      }
+      
+      // Determinar estado actual
+      if (marcaciones.salida) {
+        metricas.estadoActual = 'Offline (Jornada finalizada)';
+      } else if (marcaciones.regresoComer) {
+        metricas.estadoActual = 'Online (Trabajando)';
+      } else if (marcaciones.salidaComer) {
+        metricas.estadoActual = 'Break (En almuerzo)';
+      } else {
+        metricas.estadoActual = 'Online (Trabajando)';
+      }
+    }
+  } catch (error) {
+    Logger.log('⚠️ Error al calcular métricas: ' + error.toString());
+  }
+  
+  return metricas;
+}
+
+/**
+ * Genera análisis de integridad de las marcaciones.
+ * Detecta marcaciones faltantes o fuera de secuencia.
+ * 
+ * @param {Object} marcaciones - Objeto con las marcaciones del día
+ * @returns {string} Análisis formateado
+ */
+function generarAnalisisIntegridad(marcaciones) {
+  let analisis = '';
+  const issues = [];
+  
+  // Verificar secuencia completa
+  if (!marcaciones.entrada) {
+    issues.push('⚠️ Falta marcación de Entrada');
+  } else {
+    if (!marcaciones.salidaComer) {
+      issues.push('⚠️ Falta marcación de Salida a Comer');
+    } else if (!marcaciones.regresoComer) {
+      issues.push('⚠️ Falta marcación de Regreso de Comer');
+    } else if (!marcaciones.salida) {
+      issues.push('⚠️ Falta marcación de Salida');
+    }
+  }
+  
+  // Verificar orden cronológico
+  if (marcaciones.entrada && marcaciones.salidaComer) {
+    if (new Date(marcaciones.salidaComer) < new Date(marcaciones.entrada)) {
+      issues.push('❌ ERROR: Salida a Comer es anterior a Entrada');
+    }
+  }
+  
+  if (marcaciones.salidaComer && marcaciones.regresoComer) {
+    if (new Date(marcaciones.regresoComer) < new Date(marcaciones.salidaComer)) {
+      issues.push('❌ ERROR: Regreso de Comer es anterior a Salida a Comer');
+    }
+  }
+  
+  if (marcaciones.regresoComer && marcaciones.salida) {
+    if (new Date(marcaciones.salida) < new Date(marcaciones.regresoComer)) {
+      issues.push('❌ ERROR: Salida es anterior a Regreso de Comer');
+    }
+  }
+  
+  if (issues.length > 0) {
+    analisis = issues.join('\n');
+  } else {
+    if (marcaciones.salida) {
+      analisis = '✅ Jornada completa y sin inconsistencias';
+    } else {
+      analisis = '✓ Sin inconsistencias detectadas (jornada en progreso)';
+    }
+  }
+  
+  return analisis;
 }
 
 // ================================================================
