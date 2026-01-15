@@ -33,7 +33,8 @@ const SPREADSHEET_ID = '1c3MXpr7z-1MeyABTIWO8UixL7APZrFdz_zRz14NfXnQ';
 const SHEET_NAMES = {
   LOG: 'Log',
   MARCACION: 'Marcacion',
-  USUARIOS: 'Usuarios'
+  USUARIOS: 'Usuarios',
+  SUDO: 'Sudo'
 };
 
 /**
@@ -1576,5 +1577,138 @@ function corregirEstadosUsuarios() {
       success: false,
       error: error.toString()
     };
+  }
+}
+
+// ================================================================
+// SISTEMA SUDO - ACCESO ADMINISTRATIVO
+// ================================================================
+
+/**
+ * Verifica credenciales de administrador contra hoja Sudo
+ * 
+ * @param {string} username - Usuario ingresado
+ * @param {string} password - Contraseña ingresada
+ * @returns {Object} {success: boolean, message: string}
+ */
+function verificarCredencialesSudo(username, password) {
+  try {
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const sudoSheet = ss.getSheetByName(SHEET_NAMES.SUDO);
+    
+    if (!sudoSheet) {
+      Logger.log('[SUDO] Hoja Sudo no encontrada');
+      return { success: false, message: 'Hoja Sudo no configurada' };
+    }
+    
+    const data = sudoSheet.getDataRange().getValues();
+    
+    // Buscar usuario (columna A) y contraseña (columna B)
+    for (let i = 1; i < data.length; i++) { // Empezar en 1 para saltar encabezados
+      const user = data[i][0]; // Columna A
+      const pass = data[i][1]; // Columna B
+      
+      if (user === username && pass === password) {
+        Logger.log(`[SUDO] Acceso concedido para usuario: ${username}`);
+        return { success: true, message: 'Acceso concedido' };
+      }
+    }
+    
+    Logger.log(`[SUDO] Credenciales incorrectas para: ${username}`);
+    return { success: false, message: 'Credenciales incorrectas' };
+    
+  } catch (error) {
+    Logger.log('[SUDO ERROR] ' + error.toString());
+    return { success: false, message: error.toString() };
+  }
+}
+
+/**
+ * Exporta marcaciones en formato CSV filtrado por rango de fechas
+ * 
+ * @param {string} fechaInicio - Fecha inicio en formato YYYY-MM-DD
+ * @param {string} fechaFin - Fecha fin en formato YYYY-MM-DD
+ * @returns {Object} {content: string, filename: string, registros: number}
+ */
+function exportarMarcacionesCSV(fechaInicio, fechaFin) {
+  try {
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const marcacionSheet = ss.getSheetByName(SHEET_NAMES.MARCACION);
+    
+    if (!marcacionSheet) {
+      Logger.log('[EXPORT] Hoja Marcacion no encontrada');
+      return null;
+    }
+    
+    const data = marcacionSheet.getDataRange().getValues();
+    
+    if (data.length <= 1) {
+      Logger.log('[EXPORT] No hay datos en la hoja Marcacion');
+      return null;
+    }
+    
+    // Convertir fechas de entrada a objetos Date (solo fecha, sin hora)
+    const fechaInicioObj = new Date(fechaInicio + 'T00:00:00');
+    const fechaFinObj = new Date(fechaFin + 'T23:59:59');
+    
+    Logger.log(`[EXPORT] Rango: ${fechaInicio} - ${fechaFin}`);
+    
+    // Encabezados (primeras 8 columnas A-H)
+    const headers = data[0].slice(0, 8);
+    const csvRows = [headers.join(',')];
+    
+    let registrosEncontrados = 0;
+    
+    // Filtrar por fecha en columna C (Lugar de Marcaje)
+    for (let i = 1; i < data.length; i++) {
+      const lugarMarcaje = data[i][2]; // Columna C (índice 2)
+      
+      // Si columna C tiene una fecha válida
+      if (lugarMarcaje instanceof Date) {
+        // Comparar solo fechas (sin hora)
+        const fechaMarcaje = new Date(lugarMarcaje.toDateString());
+        
+        if (fechaMarcaje >= new Date(fechaInicioObj.toDateString()) && 
+            fechaMarcaje <= new Date(fechaFinObj.toDateString())) {
+          
+          // Tomar columnas A-H (índices 0-7)
+          const row = data[i].slice(0, 8);
+          
+          // Formatear valores para CSV
+          const formattedRow = row.map(cell => {
+            if (cell instanceof Date) {
+              return Utilities.formatDate(cell, Session.getScriptTimeZone(), 'dd/MM/yyyy HH:mm:ss');
+            }
+            if (typeof cell === 'string' && cell.includes(',')) {
+              return `"${cell}"`;
+            }
+            return cell;
+          });
+          
+          csvRows.push(formattedRow.join(','));
+          registrosEncontrados++;
+        }
+      }
+    }
+    
+    if (registrosEncontrados === 0) {
+      Logger.log('[EXPORT] No se encontraron registros en el rango de fechas');
+      return null;
+    }
+    
+    const csvContent = csvRows.join('\n');
+    const filename = `marcaciones_${fechaInicio}_${fechaFin}.csv`;
+    
+    Logger.log(`[EXPORT] CSV generado: ${registrosEncontrados} registros`);
+    
+    return {
+      content: csvContent,
+      filename: filename,
+      registros: registrosEncontrados
+    };
+    
+  } catch (error) {
+    Logger.log('[EXPORT ERROR] ' + error.toString());
+    throw error;
   }
 }

@@ -285,6 +285,61 @@
   </div>
 </div>
 
+<!-- MODAL SUDO LOGIN -->
+<div id="sudo-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] flex items-center justify-center p-6">
+  <div class="glass-card rounded-2xl p-8 w-full max-w-md">
+    <div class="flex items-center justify-between mb-6">
+      <h2 class="text-2xl font-bold text-white">Acceso Administrativo</h2>
+      <button id="sudo-close" type="button" class="size-8 rounded-lg hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-colors">
+        <span class="material-symbols-outlined text-xl">close</span>
+      </button>
+    </div>
+    <div class="space-y-4">
+      <div>
+        <label class="text-sm font-medium text-slate-300 mb-2 block">Usuario</label>
+        <input id="sudo-user" type="text" autocomplete="username" class="input-field" placeholder="Ingresa tu usuario">
+      </div>
+      <div>
+        <label class="text-sm font-medium text-slate-300 mb-2 block">Contraseña</label>
+        <input id="sudo-password" type="password" autocomplete="current-password" class="input-field" placeholder="Ingresa tu contraseña">
+      </div>
+      <button id="sudo-login-btn" type="button" class="btn-primary-glow">
+        <span id="sudo-login-text">Iniciar Sesión</span>
+        <span id="sudo-spinner" class="hidden ml-2 inline-block size-5 rounded-full border-2 border-white/30 border-t-white animate-spin"></span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL EXPORTAR CSV -->
+<div id="export-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] flex items-center justify-center p-6">
+  <div class="glass-card rounded-2xl p-8 w-full max-w-md">
+    <div class="flex items-center justify-between mb-6">
+      <h2 class="text-2xl font-bold text-white">Exportar Marcaciones</h2>
+      <button id="export-close" type="button" class="size-8 rounded-lg hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-colors">
+        <span class="material-symbols-outlined text-xl">close</span>
+      </button>
+    </div>
+    <div class="space-y-4">
+      <div>
+        <label class="text-sm font-medium text-slate-300 mb-2 block">Fecha Inicio</label>
+        <input id="fecha-inicio" type="date" class="input-field">
+      </div>
+      <div>
+        <label class="text-sm font-medium text-slate-300 mb-2 block">Fecha Fin</label>
+        <input id="fecha-fin" type="date" class="input-field">
+      </div>
+      <button id="export-csv-btn" type="button" class="btn-primary-glow">
+        <span id="export-text">Descargar CSV</span>
+        <span id="export-spinner" class="hidden ml-2 inline-block size-5 rounded-full border-2 border-white/30 border-t-white animate-spin"></span>
+      </button>
+      <button id="sudo-logout-btn" type="button" class="w-full bg-slate-800/40 hover:bg-slate-800/60 text-white font-bold py-4 rounded-xl transition-all duration-300">
+        Cerrar Sesión Admin
+      </button>
+    </div>
+  </div>
+</div>
+
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
     import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js";
@@ -1004,31 +1059,202 @@
         // BOTÓN SECRETO - TRIPLE CLICK EN ICONO
         // ====================================================================
         const secretIcon = document.getElementById('secret-icon');
+        const sudoModal = document.getElementById('sudo-modal');
+        const sudoCloseBtn = document.getElementById('sudo-close');
+        const sudoLoginBtn = document.getElementById('sudo-login-btn');
+        const sudoUserInput = document.getElementById('sudo-user');
+        const sudoPasswordInput = document.getElementById('sudo-password');
+        
+        const exportModal = document.getElementById('export-modal');
+        const exportCloseBtn = document.getElementById('export-close');
+        const exportCsvBtn = document.getElementById('export-csv-btn');
+        const fechaInicio = document.getElementById('fecha-inicio');
+        const fechaFin = document.getElementById('fecha-fin');
+        const sudoLogoutBtn = document.getElementById('sudo-logout-btn');
+        
         let clickCount = 0;
         let clickTimer = null;
+        let sudoAuthenticated = false;
 
+        const openSudoModal = () => {
+            sudoModal?.classList.remove('hidden');
+            sudoUserInput?.focus();
+        };
+
+        const closeSudoModal = () => {
+            sudoModal?.classList.add('hidden');
+            sudoUserInput.value = '';
+            sudoPasswordInput.value = '';
+        };
+
+        const openExportModal = () => {
+            exportModal?.classList.remove('hidden');
+            // Establecer fecha de hoy por defecto
+            const today = new Date().toISOString().split('T')[0];
+            if (fechaInicio) fechaInicio.value = today;
+            if (fechaFin) fechaFin.value = today;
+        };
+
+        const closeExportModal = () => {
+            exportModal?.classList.add('hidden');
+        };
+
+        const setSudoLoading = (loading) => {
+            sudoLoginBtn?.toggleAttribute('disabled', loading);
+            document.getElementById('sudo-login-text').textContent = loading ? 'Verificando...' : 'Iniciar Sesión';
+            document.getElementById('sudo-spinner')?.classList.toggle('hidden', !loading);
+        };
+
+        const setExportLoading = (loading) => {
+            exportCsvBtn?.toggleAttribute('disabled', loading);
+            document.getElementById('export-text').textContent = loading ? 'Generando...' : 'Descargar CSV';
+            document.getElementById('export-spinner')?.classList.toggle('hidden', !loading);
+        };
+
+        // Triple click para abrir modal sudo
         if (secretIcon) {
             secretIcon.addEventListener('click', function() {
                 clickCount++;
                 
                 if (clickCount === 1) {
-                    // Iniciar temporizador de 1 segundo
                     clickTimer = setTimeout(() => {
                         clickCount = 0;
                     }, 1000);
                 } else if (clickCount === 3) {
-                    // Triple click detectado
                     clearTimeout(clickTimer);
                     clickCount = 0;
                     
-                    // ACCIÓN SECRETA AQUÍ
                     console.log('[SECRET] Triple click detectado');
-                    showToast('🔓 Modo secreto activado', 'lock_open', 2000);
                     
-                    // Aquí puedes agregar la funcionalidad secreta que desees
+                    if (sudoAuthenticated) {
+                        openExportModal();
+                    } else {
+                        openSudoModal();
+                    }
                 }
             });
         }
+
+        // Cerrar modales
+        sudoCloseBtn?.addEventListener('click', closeSudoModal);
+        exportCloseBtn?.addEventListener('click', closeExportModal);
+
+        // Login sudo
+        sudoLoginBtn?.addEventListener('click', async () => {
+            const username = sudoUserInput?.value.trim();
+            const password = sudoPasswordInput?.value;
+
+            if (!username || !password) {
+                showToast('Ingresa usuario y contraseña', 'warning', 2500);
+                return;
+            }
+
+            setSudoLoading(true);
+
+            try {
+                if (typeof google === 'undefined' || !google.script) {
+                    showToast('Modo standalone - acceso permitido (dev)', 'info');
+                    sudoAuthenticated = true;
+                    closeSudoModal();
+                    openExportModal();
+                    setSudoLoading(false);
+                    return;
+                }
+
+                google.script.run
+                    .withSuccessHandler((result) => {
+                        setSudoLoading(false);
+                        if (result.success) {
+                            sudoAuthenticated = true;
+                            showToast('✅ Acceso administrativo concedido', 'check_circle', 2500);
+                            closeSudoModal();
+                            openExportModal();
+                        } else {
+                            showToast('❌ Credenciales incorrectas', 'error', 3000);
+                        }
+                    })
+                    .withFailureHandler((error) => {
+                        setSudoLoading(false);
+                        showToast('Error al verificar credenciales', 'error', 3000);
+                        console.error('[SUDO]', error);
+                    })
+                    .verificarCredencialesSudo(username, password);
+            } catch (err) {
+                setSudoLoading(false);
+                showToast('Error al verificar credenciales', 'error', 3000);
+                console.error('[SUDO]', err);
+            }
+        });
+
+        // Enter key en campos sudo
+        sudoPasswordInput?.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sudoLoginBtn?.click();
+        });
+
+        // Exportar CSV
+        exportCsvBtn?.addEventListener('click', async () => {
+            const inicio = fechaInicio?.value;
+            const fin = fechaFin?.value;
+
+            if (!inicio || !fin) {
+                showToast('Selecciona ambas fechas', 'warning', 2500);
+                return;
+            }
+
+            if (new Date(inicio) > new Date(fin)) {
+                showToast('La fecha de inicio debe ser menor o igual a la fecha fin', 'warning', 3000);
+                return;
+            }
+
+            setExportLoading(true);
+
+            try {
+                if (typeof google === 'undefined' || !google.script) {
+                    showToast('Modo standalone - no disponible', 'info');
+                    setExportLoading(false);
+                    return;
+                }
+
+                google.script.run
+                    .withSuccessHandler((csvData) => {
+                        setExportLoading(false);
+                        if (csvData && csvData.content) {
+                            // Crear blob y descargar
+                            const blob = new Blob([csvData.content], { type: 'text/csv;charset=utf-8;' });
+                            const link = document.createElement('a');
+                            const url = URL.createObjectURL(blob);
+                            
+                            link.setAttribute('href', url);
+                            link.setAttribute('download', csvData.filename || `marcaciones_${inicio}_${fin}.csv`);
+                            link.style.visibility = 'hidden';
+                            document.body.appendChild(link);
+                            link.click();
+                            document.body.removeChild(link);
+                            
+                            showToast(`✅ CSV descargado: ${csvData.registros} registros`, 'download', 3000);
+                        } else {
+                            showToast('No se encontraron registros en ese rango de fechas', 'info', 3000);
+                        }
+                    })
+                    .withFailureHandler((error) => {
+                        setExportLoading(false);
+                        showToast('Error al generar CSV', 'error', 3000);
+                        console.error('[EXPORT]', error);
+                    })
+                    .exportarMarcacionesCSV(inicio, fin);
+            } catch (err) {
+                setExportLoading(false);
+                showToast('Error al generar CSV', 'error', 3000);
+                console.error('[EXPORT]', err);
+            }
+        });
+
+        // Cerrar sesión admin
+        sudoLogoutBtn?.addEventListener('click', () => {
+            sudoAuthenticated = false;
+            closeExportModal();
+            showToast('Sesión administrativa cerrada', 'logout', 2000);
+        });
     })();
 </script>
 
