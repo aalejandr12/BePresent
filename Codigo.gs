@@ -129,11 +129,24 @@ function procesarMarcacion(data) {
       };
     }
     
+    Logger.log('📝 Evento creado en Log con ID: ' + logId);
+    
     // PASO 2: Procesar marcación (Compensating Transaction)
     const result = procesaMarcacionInternal(ss, data, logId);
     
+    Logger.log('🔄 Marcación procesada - Success: ' + result.success);
+    
     // PASO 3: Actualizar evento en Log con resultado
-    updateLogEvent(ss, logId, result);
+    try {
+      updateLogEvent(ss, logId, result);
+      Logger.log('✅ Evento actualizado en Log - ID: ' + logId);
+    } catch (updateError) {
+      Logger.log('⚠️ ERROR al actualizar Log (ID: ' + logId + '): ' + updateError.toString());
+      // Agregar a debugLogs pero no fallar la marcación
+      if (result.debugLogs) {
+        result.debugLogs.push('⚠️ ADVERTENCIA: Error al actualizar estado en Log: ' + updateError.toString());
+      }
+    }
     
     // PASO 4: Enviar logs por email para diagnóstico
     enviarLogsPorEmail(data, result, logId);
@@ -246,33 +259,73 @@ function createLogEvent(ss, data) {
  * @param {Object} result - Resultado del procesamiento
  */
 function updateLogEvent(ss, logId, result) {
-  const logSheet = ss.getSheetByName(SHEET_NAMES.LOG);
-  const data = logSheet.getDataRange().getValues();
-  
-  // Buscar fila del evento por ID (columna A)
-  for (let i = 1; i < data.length; i++) {
-    if (data[i][0] === logId) {
-      const rowIndex = i + 1;
-      
-      // Actualizar estado (columna G)
-      logSheet.getRange(rowIndex, 7).setValue(result.success ? 'COMPLETADO' : 'ERROR');
-      
-      // Actualizar último intento (columna I)
-      logSheet.getRange(rowIndex, 9).setValue(new Date());
-      
-      // Actualizar mensaje de error si aplica (columna J)
-      if (!result.success && result.error) {
-        logSheet.getRange(rowIndex, 10).setValue(result.error);
+  try {
+    const logSheet = ss.getSheetByName(SHEET_NAMES.LOG);
+    const data = logSheet.getDataRange().getValues();
+    
+    let encontrado = false;
+    
+    // Buscar fila del evento por ID (columna A)
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][0] === logId) {
+        const rowIndex = i + 1;
+        
+        // Actualizar estado (columna G)
+        logSheet.getRange(rowIndex, 7).setValue(result.success ? 'COMPLETADO' : 'ERROR');
+        
+        // Actualizar último intento (columna I)
+        logSheet.getRange(rowIndex, 9).setValue(new Date());
+        
+        // Actualizar mensaje de error si aplica (columna J)
+        if (!result.success && result.error) {
+          logSheet.getRange(rowIndex, 10).setValue(result.error);
+        }
+        
+        // Actualizar ID Asistencia si completado (columna K)
+        if (result.success && result.marcacionRow) {
+          logSheet.getRange(rowIndex, 11).setValue(result.marcacionRow);
+        }
+        
+        encontrado = true;
+        Logger.log('✅ Evento actualizado - ID: ' + logId + ', Estado: ' + (result.success ? 'COMPLETADO' : 'ERROR'));
+        break;
       }
-      
-      // Actualizar ID Asistencia si completado (columna K)
-      if (result.success && result.marcacionRow) {
-        logSheet.getRange(rowIndex, 11).setValue(result.marcacionRow);
-      }
-      
-      Logger.log('Evento actualizado - ID: ' + logId + ', Estado: ' + (result.success ? 'COMPLETADO' : 'ERROR'));
-      break;
     }
+    
+    // Alerta si no se encontró el evento (problema crítico)
+    if (!encontrado) {
+      Logger.log('⚠️ ADVERTENCIA: No se encontró evento con ID: ' + logId + ' para actualizar');
+      // Intentar buscar en las últimas 10 filas (por si hay delay en append)
+      const lastRow = logSheet.getLastRow();
+      const startRow = Math.max(2, lastRow - 9); // Últimas 10 filas
+      const recentData = logSheet.getRange(startRow, 1, lastRow - startRow + 1, 11).getValues();
+      
+      for (let i = 0; i < recentData.length; i++) {
+        if (recentData[i][0] === logId) {
+          const rowIndex = startRow + i;
+          logSheet.getRange(rowIndex, 7).setValue(result.success ? 'COMPLETADO' : 'ERROR');
+          logSheet.getRange(rowIndex, 9).setValue(new Date());
+          if (!result.success && result.error) {
+            logSheet.getRange(rowIndex, 10).setValue(result.error);
+          }
+          if (result.success && result.marcacionRow) {
+            logSheet.getRange(rowIndex, 11).setValue(result.marcacionRow);
+          }
+          Logger.log('✅ Evento encontrado en segunda búsqueda y actualizado - ID: ' + logId);
+          encontrado = true;
+          break;
+        }
+      }
+      
+      // Si aún no se encontró, es un error crítico
+      if (!encontrado) {
+        Logger.log('❌ ERROR CRÍTICO: Evento ID ' + logId + ' no existe en Log');
+      }
+    }
+    
+  } catch (error) {
+    Logger.log('❌ ERROR en updateLogEvent: ' + error.toString());
+    // No lanzar error para no interrumpir flujo (la marcación ya se guardó)
   }
 }
 
