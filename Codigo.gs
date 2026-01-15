@@ -1149,3 +1149,126 @@ function extraerHora(val) {
     return '';
   }
 }
+
+// ================================================================
+// FUNCIONES DE MANTENIMIENTO Y CORRECCIÓN
+// ================================================================
+
+/**
+ * Corrige estados de usuarios en hoja Usuarios basándose en su última acción COMPLETADA en Log.
+ * 
+ * CUÁNDO USAR:
+ * - Después de un bug donde reintentos sobreescribieron estados
+ * - Para sincronizar estado de Usuarios con Log
+ * - Mantenimiento periódico
+ * 
+ * CÓMO EJECUTAR:
+ * 1. Apps Script Editor → Seleccionar función en dropdown
+ * 2. Clic en "Ejecutar"
+ * 3. Revisar logs para ver cambios
+ * 
+ * @returns {Object} Resultado con estadísticas de corrección
+ */
+function corregirEstadosUsuarios() {
+  Logger.log('');
+  Logger.log('========================================');
+  Logger.log('CORRECCIÓN DE ESTADOS DE USUARIOS');
+  Logger.log('========================================');
+  Logger.log('');
+  
+  try {
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const logSheet = ss.getSheetByName(SHEET_NAMES.LOG);
+    const usuariosSheet = ss.getSheetByName(SHEET_NAMES.USUARIOS);
+    
+    const logData = logSheet.getDataRange().getValues();
+    const usuariosData = usuariosSheet.getDataRange().getValues();
+    
+    let corregidos = 0;
+    let sinCambios = 0;
+    
+    // Para cada usuario en la hoja Usuarios
+    for (let i = 1; i < usuariosData.length; i++) {
+      const email = usuariosData[i][4]; // Columna E: Correo
+      const estadoActual = usuariosData[i][2]; // Columna C: Estado
+      
+      if (!email) continue;
+      
+      // Buscar última acción COMPLETADA de este usuario en Log
+      let ultimaAccion = null;
+      let ultimoTimestamp = null;
+      
+      for (let j = 1; j < logData.length; j++) {
+        const rowEmail = logData[j][2];        // Columna C: Email
+        const rowAccion = logData[j][4];       // Columna E: Acción
+        const rowEstado = logData[j][6];       // Columna G: Estado
+        const rowTimestamp = logData[j][1];    // Columna B: Timestamp
+        
+        if (rowEmail === email && rowEstado === 'COMPLETADO') {
+          const eventTime = new Date(rowTimestamp);
+          
+          // Si es el primer evento o es más reciente que el anterior
+          if (!ultimoTimestamp || eventTime > ultimoTimestamp) {
+            ultimaAccion = rowAccion;
+            ultimoTimestamp = eventTime;
+          }
+        }
+      }
+      
+      // Si encontramos última acción, verificar si el estado es correcto
+      if (ultimaAccion) {
+        const estadoEsperado = ACTION_TO_STATE[ultimaAccion];
+        
+        if (estadoEsperado && estadoActual !== estadoEsperado) {
+          // CORREGIR ESTADO
+          const rowIndex = i + 1;
+          usuariosSheet.getRange(rowIndex, 3).setValue(estadoEsperado);
+          
+          Logger.log('✅ CORREGIDO: ' + email);
+          Logger.log('   Última acción: ' + ultimaAccion + ' (' + ultimoTimestamp.toLocaleString('es-ES') + ')');
+          Logger.log('   Estado anterior: ' + estadoActual);
+          Logger.log('   Estado nuevo: ' + estadoEsperado);
+          Logger.log('');
+          
+          corregidos++;
+        } else {
+          Logger.log('✓ OK: ' + email + ' - Estado correcto: ' + estadoActual);
+          sinCambios++;
+        }
+      } else {
+        Logger.log('⚠️ SKIP: ' + email + ' - No tiene eventos completados en Log');
+      }
+    }
+    
+    Logger.log('');
+    Logger.log('========================================');
+    Logger.log('RESUMEN DE CORRECCIÓN');
+    Logger.log('========================================');
+    Logger.log('✅ Usuarios corregidos: ' + corregidos);
+    Logger.log('✓ Usuarios sin cambios: ' + sinCambios);
+    Logger.log('📊 Total revisados: ' + (corregidos + sinCambios));
+    Logger.log('');
+    Logger.log('========================================');
+    Logger.log('CORRECCIÓN COMPLETADA');
+    Logger.log('========================================');
+    
+    return {
+      success: true,
+      corregidos: corregidos,
+      sinCambios: sinCambios,
+      total: corregidos + sinCambios
+    };
+    
+  } catch (error) {
+    Logger.log('');
+    Logger.log('========================================');
+    Logger.log('❌ ERROR EN CORRECCIÓN');
+    Logger.log('========================================');
+    Logger.log(error.toString());
+    
+    return {
+      success: false,
+      error: error.toString()
+    };
+  }
+}
