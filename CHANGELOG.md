@@ -1,5 +1,107 @@
 # 📝 BePresent - Registro de Cambios (Changelog)
 
+## Versión 1.2.0 - 15/01/2026
+
+### ✨ Nuevas Funcionalidades
+
+#### **FEATURE: Sistema Sudo - Acceso Administrativo**
+- **Descripción**: Sistema oculto de autenticación administrativa con exportación CSV
+- **Acceso**: Triple click en icono del reloj (sin indicación visual, cursor normal)
+- **Características**:
+  - Login con usuario/contraseña validado contra hoja "Sudo" (columnas A y B)
+  - Modal de exportación CSV filtrado por rango de fechas
+  - Descarga automática de archivo CSV con marcaciones
+  - Sesión administrativa persistente durante uso
+  - Cierre de sesión manual
+- **Backend**:
+  - Nueva hoja requerida: "Sudo" con columnas:
+    * A: User
+    * B: Password
+  - Función `verificarCredencialesSudo(username, password)`: Valida credenciales
+  - Función `exportarMarcacionesCSV(fechaInicio, fechaFin)`: Genera CSV filtrado
+    * Filtra por columna C (Lugar de Marcaje) que contiene la fecha
+    * Extrae columnas A-H de hoja "Marcacion"
+    * Retorna: {content, filename, registros}
+- **Frontend**:
+  - 2 modales: Login sudo y Exportar CSV
+  - Triple click detector en icono reloj (id: "secret-icon")
+  - Validación de rangos de fechas
+  - Feedback visual con toasts
+  - Estructura robusta con z-index [9999]
+- **Commit**: `0013b84` - "Sistema sudo completo con login admin y exportación CSV"
+
+**Detalles de implementación**:
+```javascript
+// Backend - Codigo.gs
+function verificarCredencialesSudo(username, password) {
+  const sudoSheet = ss.getSheetByName('Sudo');
+  // Buscar en columnas A (user) y B (password)
+  // Retorna {success: boolean, message: string}
+}
+
+function exportarMarcacionesCSV(fechaInicio, fechaFin) {
+  const marcacionSheet = ss.getSheetByName('Marcacion');
+  // Filtra por columna C (fecha)
+  // Extrae columnas A-H
+  // Retorna CSV con {content, filename, registros}
+}
+```
+
+```javascript
+// Frontend - Index.html
+// Triple click en icono
+secretIcon.addEventListener('click', () => {
+  if (clickCount === 3) {
+    sudoAuthenticated ? openExportModal() : openSudoModal();
+  }
+});
+
+// Modales con estructura robusta
+// - z-index: 9999
+// - flex + opacity-0/100
+// - pointer-events-none cuando cerrado
+// - bg-slate-800 en inputs (texto white visible)
+```
+
+---
+
+#### **FEATURE: Logo Empresarial en Login**
+- **Descripción**: Logo de Aeropost posicionado en esquina inferior derecha
+- **Características**:
+  - Posición: `absolute bottom-8 right-8`
+  - Contenedor principal con `relative` para anclar posición
+  - Sin borde ni sombra (imagen limpia)
+  - URL: GitHub raw (https://raw.githubusercontent.com/aalejandr12/BePresent/refs/heads/main/Hacemos%20tus%20envios%20faciles.png)
+- **Commit**: `67a4170`, `bca46e3` - "Logo con position absolute en esquina inferior derecha"
+
+---
+
+### 🐛 Correcciones
+
+#### **FIX: Transición Oscura al Hacer Primer Login**
+- **Problema**: Pantalla se quedaba oscura al iniciar sesión por primera vez
+- **Causa**: Timing incorrecto entre transición de vistas y animaciones stagger
+- **Solución**: 
+  - Agregado `void showEl.offsetHeight` para forzar reflow
+  - Cambiado `requestAnimationFrame` por `setTimeout(100ms)`
+  - Asegura que dashboard sea visible antes de aplicar animaciones
+- **Commit**: `59456c4` - "Mejorar sincronización de transición login/dashboard"
+
+#### **FIX: Modales Sudo No Se Mostraban**
+- **Problema**: Modales invisibles aunque se detectaba triple click
+- **Causa**: Uso de `hidden` (display: none) incompatible con flex dinámico
+- **Solución**: 
+  - Cambiado de `hidden` a sistema de `opacity` + `pointer-events`
+  - Modales con `flex` fijo en estructura HTML
+  - Estado cerrado: `opacity-0 pointer-events-none`
+  - Estado abierto: `opacity-100` (sin pointer-events-none)
+  - Transición suave de 300ms
+  - z-index aumentado a [9999] para máxima visibilidad
+  - Inputs con `bg-slate-800 text-white` para contraste visible
+- **Commit**: `0013b84` - "Corregir visualización de modales sudo"
+
+---
+
 ## Versión 1.1.0 - 15/01/2026
 
 ### 🐛 Correcciones Críticas

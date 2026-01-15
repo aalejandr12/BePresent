@@ -285,55 +285,67 @@
   </div>
 </div>
 
-<!-- MODAL SUDO LOGIN -->
-<div id="sudo-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] items-center justify-center p-6 opacity-0 pointer-events-none transition-opacity duration-300">
-  <div class="glass-card rounded-2xl p-8 w-full max-w-md">
-    <div class="flex items-center justify-between mb-6">
-      <h2 class="text-2xl font-bold text-white">Acceso Administrativo</h2>
-      <button id="sudo-close" type="button" class="size-8 rounded-lg hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-colors">
-        <span class="material-symbols-outlined text-xl">close</span>
-      </button>
+<!-- MODAL SUDO LOGIN - Sistema de autenticación administrativa -->
+<div id="sudo-modal" class="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-sm p-6 opacity-0 pointer-events-none transition-opacity duration-300">
+  <div class="w-full max-w-md rounded-2xl bg-slate-900 p-8 ring-1 ring-white/10 shadow-2xl">
+    <div class="mb-6">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-2xl font-bold text-white">Acceso Administrativo</h2>
+        <button id="sudo-close" type="button" class="size-8 rounded-lg hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-colors">
+          <span class="material-symbols-outlined text-xl">close</span>
+        </button>
+      </div>
+      <p class="text-sm text-slate-400">Ingresa tus credenciales de administrador</p>
     </div>
-    <div class="space-y-4">
+    <form id="sudo-form" class="space-y-4">
       <div>
         <label class="text-sm font-medium text-slate-300 mb-2 block">Usuario</label>
-        <input id="sudo-user" type="text" autocomplete="username" class="input-field" placeholder="Ingresa tu usuario">
+        <input id="sudo-user" type="text" autocomplete="username" 
+          class="w-full rounded-lg bg-slate-800 text-white placeholder-slate-500 px-4 py-3 outline-none ring-1 ring-slate-700 focus:ring-2 focus:ring-primary transition-all" 
+          placeholder="Ingresa tu usuario">
       </div>
       <div>
         <label class="text-sm font-medium text-slate-300 mb-2 block">Contraseña</label>
-        <input id="sudo-password" type="password" autocomplete="current-password" class="input-field" placeholder="Ingresa tu contraseña">
+        <input id="sudo-password" type="password" autocomplete="current-password" 
+          class="w-full rounded-lg bg-slate-800 text-white placeholder-slate-500 px-4 py-3 outline-none ring-1 ring-slate-700 focus:ring-2 focus:ring-primary transition-all" 
+          placeholder="Ingresa tu contraseña">
       </div>
-      <button id="sudo-login-btn" type="button" class="btn-primary-glow">
+      <button id="sudo-login-btn" type="submit" class="w-full bg-primary hover:bg-primary/90 text-white font-bold py-3 rounded-lg transition-all duration-300 shadow-lg shadow-primary/25 hover:shadow-primary/40 flex items-center justify-center gap-2">
         <span id="sudo-login-text">Iniciar Sesión</span>
-        <span id="sudo-spinner" class="hidden ml-2 inline-block size-5 rounded-full border-2 border-white/30 border-t-white animate-spin"></span>
+        <span id="sudo-spinner" class="hidden size-5 rounded-full border-2 border-white/30 border-t-white animate-spin"></span>
       </button>
-    </div>
+    </form>
   </div>
 </div>
 
-<!-- MODAL EXPORTAR CSV -->
-<div id="export-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] items-center justify-center p-6 opacity-0 pointer-events-none transition-opacity duration-300">
-  <div class="glass-card rounded-2xl p-8 w-full max-w-md">
-    <div class="flex items-center justify-between mb-6">
-      <h2 class="text-2xl font-bold text-white">Exportar Marcaciones</h2>
-      <button id="export-close" type="button" class="size-8 rounded-lg hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-colors">
-        <span class="material-symbols-outlined text-xl">close</span>
-      </button>
+<!-- MODAL EXPORTAR CSV - Sistema de exportación de marcaciones -->
+<div id="export-modal" class="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-sm p-6 opacity-0 pointer-events-none transition-opacity duration-300">
+  <div class="w-full max-w-md rounded-2xl bg-slate-900 p-8 ring-1 ring-white/10 shadow-2xl">
+    <div class="mb-6">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-2xl font-bold text-white">Exportar Marcaciones</h2>
+        <button id="export-close" type="button" class="size-8 rounded-lg hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-colors">
+          <span class="material-symbols-outlined text-xl">close</span>
+        </button>
+      </div>
+      <p class="text-sm text-slate-400">Selecciona el rango de fechas para exportar</p>
     </div>
     <div class="space-y-4">
       <div>
         <label class="text-sm font-medium text-slate-300 mb-2 block">Fecha Inicio</label>
-        <input id="fecha-inicio" type="date" class="input-field">
+        <input id="fecha-inicio" type="date" 
+          class="w-full rounded-lg bg-slate-800 text-white px-4 py-3 outline-none ring-1 ring-slate-700 focus:ring-2 focus:ring-primary transition-all">
       </div>
       <div>
         <label class="text-sm font-medium text-slate-300 mb-2 block">Fecha Fin</label>
-        <input id="fecha-fin" type="date" class="input-field">
+        <input id="fecha-fin" type="date" 
+          class="w-full rounded-lg bg-slate-800 text-white px-4 py-3 outline-none ring-1 ring-slate-700 focus:ring-2 focus:ring-primary transition-all">
       </div>
-      <button id="export-csv-btn" type="button" class="btn-primary-glow">
+      <button id="export-csv-btn" type="button" class="w-full bg-primary hover:bg-primary/90 text-white font-bold py-3 rounded-lg transition-all duration-300 shadow-lg shadow-primary/25 hover:shadow-primary/40 flex items-center justify-center gap-2">
         <span id="export-text">Descargar CSV</span>
-        <span id="export-spinner" class="hidden ml-2 inline-block size-5 rounded-full border-2 border-white/30 border-t-white animate-spin"></span>
+        <span id="export-spinner" class="hidden size-5 rounded-full border-2 border-white/30 border-t-white animate-spin"></span>
       </button>
-      <button id="sudo-logout-btn" type="button" class="w-full bg-slate-800/40 hover:bg-slate-800/60 text-white font-bold py-4 rounded-xl transition-all duration-300">
+      <button id="sudo-logout-btn" type="button" class="w-full bg-slate-800 hover:bg-slate-700 text-white font-medium py-3 rounded-lg transition-all duration-300">
         Cerrar Sesión Admin
       </button>
     </div>
@@ -1149,8 +1161,18 @@
         sudoCloseBtn?.addEventListener('click', closeSudoModal);
         exportCloseBtn?.addEventListener('click', closeExportModal);
 
-        // Login sudo
-        sudoLoginBtn?.addEventListener('click', async () => {
+        // Cerrar al hacer click fuera del modal (en el fondo)
+        sudoModal?.addEventListener('click', (e) => {
+            if (e.target === sudoModal) closeSudoModal();
+        });
+        exportModal?.addEventListener('click', (e) => {
+            if (e.target === exportModal) closeExportModal();
+        });
+
+        // Login sudo - manejar submit del formulario
+        const sudoForm = document.getElementById('sudo-form');
+        sudoForm?.addEventListener('submit', async (e) => {
+            e.preventDefault();
             const username = sudoUserInput?.value.trim();
             const password = sudoPasswordInput?.value;
 
