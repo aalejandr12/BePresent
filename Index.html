@@ -662,7 +662,10 @@
 
             if (!showEl || !hideEl) return;
 
+            // Asegurar que el elemento a mostrar sea visible inmediatamente
             showEl.classList.remove('hidden');
+            // Forzar reflow para asegurar que los cambios se apliquen
+            void showEl.offsetHeight;
             showEl.classList.remove('view-hidden');
             showEl.classList.add('view-visible');
 
@@ -695,7 +698,10 @@
             const wrap = dashboardView?.querySelector('.stagger');
             wrap?.classList.remove('ready');
             showView(true);
-            requestAnimationFrame(() => wrap?.classList.add('ready'));
+            // Esperar a que la transición de vista termine antes de aplicar animaciones stagger
+            setTimeout(() => {
+                wrap?.classList.add('ready');
+            }, 100);
         };
 
         const isAllowedDomain = (email) => email && email.toLowerCase().endsWith('@aeropost.com');
