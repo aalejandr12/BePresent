@@ -892,6 +892,14 @@
         const handleMarcacionSuccess = (response, accion, btn, icon, originalIcon) => {
             console.log('[SUCCESS]', response);
             
+            // Mostrar logs de diagnóstico si están disponibles
+            if (response.debugLogs && response.debugLogs.length > 0) {
+                console.log('%c🔍 LOGS DE DIAGNÓSTICO (Backend):', 'color: #3b82f6; font-weight: bold; font-size: 14px;');
+                response.debugLogs.forEach(log => {
+                    console.log('%c  ' + log, 'color: #6b7280;');
+                });
+            }
+            
             // Remover flag de procesamiento
             btn.dataset.processing = 'false';
             
