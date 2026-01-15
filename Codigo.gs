@@ -130,7 +130,7 @@ function procesarMarcacion(data) {
     }
     
     // PASO 2: Procesar marcación (Compensating Transaction)
-    const result = processMarcacion(ss, data, logId);
+    const result = procesaMarcacionInternal(ss, data, logId);
     
     // PASO 3: Actualizar evento en Log con resultado
     updateLogEvent(ss, logId, result);
@@ -278,7 +278,7 @@ function updateLogEvent(ss, logId, result) {
 // ================================================================
 
 /**
- * Procesa la marcación en hojas Marcacion y Usuarios.
+ * Procesa la marcación en hojas Marcacion y Usuarios (función interna).
  * Esta es la transacción compensable: si falla, queda registrada en Log para reintento.
  * 
  * @param {Spreadsheet} ss - Objeto Spreadsheet
@@ -286,7 +286,7 @@ function updateLogEvent(ss, logId, result) {
  * @param {number} logId - ID del evento en Log
  * @returns {Object} Resultado con {success, message, marcacionRow, error}
  */
-function processMarcacion(ss, data, logId) {
+function procesaMarcacionInternal(ss, data, logId) {
   try {
     const marcacionSheet = ss.getSheetByName(SHEET_NAMES.MARCACION);
     const usuariosSheet = ss.getSheetByName(SHEET_NAMES.USUARIOS);
@@ -596,7 +596,7 @@ function retryFailedEvents() {
         horaFormateada: row[5]   // Columna F
       };
       
-      const result = processMarcacion(ss, dataToRetry, row[0]);
+      const result = procesaMarcacionInternal(ss, dataToRetry, row[0]);
       
       // Actualizar evento
       const rowIndex = i + 1;
