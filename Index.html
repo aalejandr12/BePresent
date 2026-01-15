@@ -286,7 +286,7 @@
 </div>
 
 <!-- MODAL SUDO LOGIN -->
-<div id="sudo-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] flex items-center justify-center p-6">
+<div id="sudo-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] items-center justify-center p-6 opacity-0 pointer-events-none transition-opacity duration-300">
   <div class="glass-card rounded-2xl p-8 w-full max-w-md">
     <div class="flex items-center justify-between mb-6">
       <h2 class="text-2xl font-bold text-white">Acceso Administrativo</h2>
@@ -312,7 +312,7 @@
 </div>
 
 <!-- MODAL EXPORTAR CSV -->
-<div id="export-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] flex items-center justify-center p-6">
+<div id="export-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[100] items-center justify-center p-6 opacity-0 pointer-events-none transition-opacity duration-300">
   <div class="glass-card rounded-2xl p-8 w-full max-w-md">
     <div class="flex items-center justify-between mb-6">
       <h2 class="text-2xl font-bold text-white">Exportar Marcaciones</h2>
@@ -1077,18 +1077,26 @@
         let sudoAuthenticated = false;
 
         const openSudoModal = () => {
-            sudoModal?.classList.remove('hidden');
-            sudoUserInput?.focus();
+            sudoModal?.classList.add('flex');
+            sudoModal?.classList.remove('opacity-0', 'pointer-events-none');
+            sudoModal?.classList.add('opacity-100');
+            setTimeout(() => sudoUserInput?.focus(), 100);
         };
 
         const closeSudoModal = () => {
-            sudoModal?.classList.add('hidden');
-            sudoUserInput.value = '';
-            sudoPasswordInput.value = '';
+            sudoModal?.classList.remove('opacity-100');
+            sudoModal?.classList.add('opacity-0', 'pointer-events-none');
+            setTimeout(() => {
+                sudoModal?.classList.remove('flex');
+                sudoUserInput.value = '';
+                sudoPasswordInput.value = '';
+            }, 300);
         };
 
         const openExportModal = () => {
-            exportModal?.classList.remove('hidden');
+            exportModal?.classList.add('flex');
+            exportModal?.classList.remove('opacity-0', 'pointer-events-none');
+            exportModal?.classList.add('opacity-100');
             // Establecer fecha de hoy por defecto
             const today = new Date().toISOString().split('T')[0];
             if (fechaInicio) fechaInicio.value = today;
@@ -1096,7 +1104,9 @@
         };
 
         const closeExportModal = () => {
-            exportModal?.classList.add('hidden');
+            exportModal?.classList.remove('opacity-100');
+            exportModal?.classList.add('opacity-0', 'pointer-events-none');
+            setTimeout(() => exportModal?.classList.remove('flex'), 300);
         };
 
         const setSudoLoading = (loading) => {
