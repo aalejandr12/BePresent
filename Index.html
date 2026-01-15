@@ -819,6 +819,12 @@
          * 5. Actualizar UI según respuesta
          */
         const registrarMarcacion = (accion, btn) => {
+            // GUARD: Prevenir múltiples clics mientras se procesa
+            if (btn.disabled || btn.dataset.processing === 'true') {
+                console.warn('[MARCACIÓN] Botón ya está procesando, ignorando clic');
+                return;
+            }
+            
             const ahora = new Date();
             const horaFormateada = formatFechaHora(ahora); // dd/mm/yyyy HH:MM:SS
             const user = auth.currentUser;
@@ -840,9 +846,10 @@
             console.log(`[MARCACIÓN] ${accion} | ${horaFormateada} | ${user.email}`);
             console.log('[PAYLOAD]', payload);
             
-            // Feedback visual: iniciar loading
+            // BLOQUEO INMEDIATO: Deshabilitar botón y marcar como procesando
             btn.disabled = true;
-            btn.classList.add('scale-95', 'opacity-60');
+            btn.dataset.processing = 'true';
+            btn.classList.add('scale-95', 'opacity-60', 'cursor-not-allowed');
             const icon = btn.querySelector('.material-symbols-outlined');
             const originalIcon = icon?.textContent || 'check_circle';
             if (icon) icon.textContent = 'hourglass_top';
@@ -885,8 +892,11 @@
         const handleMarcacionSuccess = (response, accion, btn, icon, originalIcon) => {
             console.log('[SUCCESS]', response);
             
-            // Restaurar botón
-            btn.classList.remove('scale-95', 'opacity-60');
+            // Remover flag de procesamiento
+            btn.dataset.processing = 'false';
+            
+            // Restaurar visual pero mantener deshabilitado (el siguiente paso lo habilitará)
+            btn.classList.remove('scale-95', 'opacity-60', 'cursor-not-allowed');
             if (icon) icon.textContent = 'check_circle';
             btn.classList.add('border-emerald-500/60', 'text-emerald-500');
             
@@ -908,18 +918,22 @@
 
         /**
          * Maneja error en marcación.
+         * NOTA: En caso de error, se DESBLOQUEA el botón para permitir reintentar.
          */
         const handleMarcacionError = (error, accion, btn, icon, originalIcon) => {
             console.error('[ERROR]', error);
             
-            // Restaurar botón
-            btn.classList.remove('scale-95', 'opacity-60');
+            // Remover flag de procesamiento y desbloquear (para permitir reintento)
+            btn.dataset.processing = 'false';
             btn.disabled = false;
+            
+            // Restaurar visual
+            btn.classList.remove('scale-95', 'opacity-60', 'cursor-not-allowed');
             if (icon) icon.textContent = originalIcon;
             
-            // Toast de error
+            // Toast de error con instrucción de reintentar
             const errorMsg = error.message || error.toString() || 'Error al registrar marcación';
-            showToast(errorMsg, 'error', 5000);
+            showToast(`❌ ${errorMsg}. Puedes reintentar.`, 'error', 5000);
         };
 
         /**
