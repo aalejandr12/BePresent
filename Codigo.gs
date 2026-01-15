@@ -707,6 +707,98 @@ function testConnection() {
   }
 }
 
+/**
+ * Función de prueba para simular una marcación y ver logs de diagnóstico.
+ * 
+ * INSTRUCCIONES:
+ * 1. Abre el editor de Apps Script
+ * 2. Selecciona esta función en el dropdown
+ * 3. Haz clic en "Ejecutar"
+ * 4. Ve a Ver > Registros (o Ctrl+Enter) para ver los logs
+ * 
+ * PERSONALIZACIÓN:
+ * - Cambia el email por el tuyo (debe existir en hoja Usuarios)
+ * - Cambia la acción: 'Entrada', 'Salida a Comer', 'Regreso de Comer', 'Salida'
+ */
+function testMarcacion() {
+  Logger.log('');
+  Logger.log('========================================');
+  Logger.log('INICIANDO TEST DE MARCACIÓN');
+  Logger.log('========================================');
+  Logger.log('');
+  
+  // ===== DATOS DE PRUEBA (CAMBIAR SEGÚN NECESITES) =====
+  const dataPrueba = {
+    email: 'caramirez@aeropost.com',  // Tu email (debe existir en Usuarios)
+    accion: 'Salida a Comer',          // Acción a simular
+    timestamp: new Date().toISOString(),
+    horaFormateada: '14/01/2026 19:15:30'  // Formato: dd/mm/yyyy HH:MM:SS
+  };
+  
+  Logger.log('📋 DATOS DE PRUEBA:');
+  Logger.log('  Email: ' + dataPrueba.email);
+  Logger.log('  Acción: ' + dataPrueba.accion);
+  Logger.log('  Hora: ' + dataPrueba.horaFormateada);
+  Logger.log('');
+  
+  try {
+    // Llamar a la función principal
+    Logger.log('🚀 Llamando a procesarMarcacion()...');
+    Logger.log('');
+    
+    const resultado = procesarMarcacion(dataPrueba);
+    
+    Logger.log('');
+    Logger.log('========================================');
+    Logger.log('RESULTADO DE LA MARCACIÓN');
+    Logger.log('========================================');
+    Logger.log('');
+    Logger.log('✅ Success: ' + resultado.success);
+    Logger.log('📝 Message: ' + resultado.message);
+    
+    if (resultado.marcacionRow) {
+      Logger.log('📍 Fila afectada: ' + resultado.marcacionRow);
+    }
+    
+    if (resultado.error) {
+      Logger.log('❌ Error: ' + resultado.error);
+    }
+    
+    Logger.log('');
+    Logger.log('========================================');
+    Logger.log('LOGS DE DIAGNÓSTICO (debugLogs)');
+    Logger.log('========================================');
+    Logger.log('');
+    
+    if (resultado.debugLogs && resultado.debugLogs.length > 0) {
+      resultado.debugLogs.forEach(function(log) {
+        Logger.log(log);
+      });
+    } else {
+      Logger.log('⚠️ No hay debugLogs en la respuesta');
+    }
+    
+    Logger.log('');
+    Logger.log('========================================');
+    Logger.log('TEST COMPLETADO');
+    Logger.log('========================================');
+    
+    // Retornar resultado para ver en consola
+    return resultado;
+    
+  } catch (error) {
+    Logger.log('');
+    Logger.log('========================================');
+    Logger.log('❌ ERROR CRÍTICO EN TEST');
+    Logger.log('========================================');
+    Logger.log('');
+    Logger.log(error.toString());
+    Logger.log('Stack: ' + error.stack);
+    
+    throw error;
+  }
+}
+
 // ================================================================
 // FUNCIONES DE LECTURA PARA FRONTEND (CARGAR ESTADO ACTUAL)
 // ================================================================
