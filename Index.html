@@ -1,0 +1,1260 @@
+<!DOCTYPE html>
+<html class="dark" lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>BePresent - Sistema de Marcación</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#137fec",
+                        "background-light": "#f8fafc",
+                        "background-dark": "#0f172a",
+                    },
+                    fontFamily: {
+                        "display": ["Manrope"]
+                    },
+                    borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "1rem", "2xl": "1.5rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+<style type="text/tailwindcss">
+        @layer base {
+            body {
+                font-family: 'Manrope', sans-serif;
+            }
+        }
+        @layer components {
+            .clock-digit {
+                @apply w-20 h-24 sm:w-24 sm:h-28 lg:w-28 lg:h-32
+                       bg-white dark:bg-slate-800/50 rounded-2xl
+                       flex items-center justify-center border border-slate-200
+                       dark:border-slate-700/50 shadow-sm backdrop-blur-sm
+                       transition-all duration-300;
+            }
+            .action-btn {
+                @apply flex flex-col items-center justify-center p-8 rounded-2xl border transition-all duration-500 relative overflow-hidden;
+            }
+            .action-btn-inactive {
+                @apply bg-slate-100/50 dark:bg-slate-800/20 border-slate-200 dark:border-slate-800 text-slate-400 opacity-60 grayscale;
+            }
+            .action-btn-active {
+                @apply bg-white dark:bg-slate-900 border-primary/30 text-slate-700 dark:text-slate-200 shadow-xl shadow-primary/5 hover:border-primary/60;
+            }
+            .action-btn-glow {
+                @apply bg-primary text-white border-primary shadow-[0_0_25px_rgba(19,127,236,0.4)] hover:shadow-[0_0_35px_rgba(19,127,236,0.6)] scale-105 z-10;
+            }
+            .input-field {
+                @apply w-full bg-slate-800/40 border border-slate-700/50 rounded-xl px-4 py-3.5 text-white placeholder-slate-500 transition-all duration-300 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10;
+            }
+            .glass-card {
+                @apply bg-slate-900/60 backdrop-blur-xl relative overflow-hidden;
+                box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 1px 0 0 rgba(255, 255, 255, 0.2);
+            }
+            .glass-card::before {
+                content: "";
+                position: absolute;
+                inset: 0;
+                background-image: url("https://grainy-gradients.vercel.app/noise.svg");
+                opacity: 0.03;
+                pointer-events: none;
+                z-index: -1;
+                border-radius: inherit;
+            }
+            .btn-primary-glow {
+                @apply w-full bg-primary hover:bg-primary/90 text-white font-bold py-4 rounded-xl transition-all duration-300 shadow-[0_0_20px_rgba(19,127,236,0.3)] hover:shadow-[0_0_30px_rgba(19,127,236,0.5)] transform hover:-translate-y-0.5 active:translate-y-0;
+            }
+        }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
+<style>
+  /* Respeta accesibilidad */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  }
+
+  /* Transición entre vistas (login <-> dashboard) */
+  .view-fade {
+    transition: opacity 260ms ease, transform 260ms ease, filter 260ms ease;
+    will-change: opacity, transform, filter;
+  }
+  .view-hidden {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(6px);
+    pointer-events: none;
+  }
+  .view-visible {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+    pointer-events: auto;
+  }
+
+  /* Entrada escalonada (stagger) para elementos del dashboard */
+  @keyframes popIn {
+    from { opacity: 0; transform: translateY(10px) scale(0.98); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .stagger > * { opacity: 1; } /* fallback visible */
+  .stagger.ready > * {
+    opacity: 0;
+    animation: popIn 420ms cubic-bezier(.2,.9,.2,1) forwards;
+  }
+  .stagger.ready > *:nth-child(1) { animation-delay: 40ms; }
+  .stagger.ready > *:nth-child(2) { animation-delay: 90ms; }
+  .stagger.ready > *:nth-child(3) { animation-delay: 140ms; }
+  .stagger.ready > *:nth-child(4) { animation-delay: 190ms; }
+  .stagger.ready > *:nth-child(5) { animation-delay: 240ms; }
+  .stagger.ready > *:nth-child(6) { animation-delay: 290ms; }
+
+  /* Reloj: animación "tick" suave y elegante */
+  @keyframes tick {
+    0% { opacity: 0; transform: translateY(15px) scale(0.95); filter: blur(4px); }
+    100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  }
+  .clock-digit.tick span { animation: tick 400ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+  /* Efecto de pulso sutil para botones sugeridos */
+  @keyframes subtle-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(19, 127, 236, 0); }
+    50% { box-shadow: 0 0 20px 8px rgba(19, 127, 236, 0.15); }
+  }
+  .action-btn-suggested {
+    animation: subtle-pulse 3s infinite;
+  }
+
+  /* Botones: sensación de "presión" más rica */
+  .action-btn:active { transform: translateY(1px) scale(0.99); box-shadow: inset 0 2px 8px rgba(0,0,0,0.3); filter: brightness(0.95); }
+  .action-btn-active:hover { transform: translateY(-2px) scale(1.01); }
+  .action-btn-glow:hover { transform: translateY(-2px) scale(1.06); }
+  .action-btn-glow:active { box-shadow: inset 0 2px 12px rgba(0,0,0,0.4), 0 0 25px rgba(19,127,236,0.4); }
+
+  /* Pulse effect para el indicador de estado */
+  @keyframes pulseIndicator {
+    0% { box-shadow: 0 0 0 0 var(--pulse-color, rgba(16, 185, 129, 0.7)); }
+    50% { box-shadow: 0 0 0 10px var(--pulse-color-transparent, rgba(16, 185, 129, 0)); }
+    100% { box-shadow: 0 0 0 0 var(--pulse-color, rgba(16, 185, 129, 0.7)); }
+  }
+  .pulse-indicator {
+    --pulse-color: rgba(16, 185, 129, 0.7);
+    --pulse-color-transparent: rgba(16, 185, 129, 0);
+    animation: pulseIndicator 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  /* Toast notifications */
+  @keyframes toastIn { 
+    from { opacity:0; transform: translate(-50%, 8px) scale(.98);} 
+    to {opacity:1; transform: translate(-50%, 0) scale(1);} 
+  }
+  #toast.show { display:block; animation: toastIn 220ms ease-out; }
+
+  /* Si la pantalla es baja (zoom / devtools / laptops pequeñas), no centres vertical: deja que suba y permita scroll */
+  @media (max-height: 740px) {
+    .app-shell {
+      justify-content: flex-start !important;
+      padding-top: 2rem;
+      padding-bottom: 7rem; /* para que no choque con el logo fijo */
+    }
+  }
+
+  /* Evita "saltos" horizontales si algo se pasa 1px */
+  html, body {
+    overflow-x: hidden;
+  }
+
+  /* Logo decorativo en esquina inferior derecha con apariencia pálida */
+  .corner-logo {
+    position: fixed;
+    bottom: 1rem;
+    right: 1rem;
+    width: 180px;
+    height: auto;
+    opacity: 0.7;
+    transition: opacity 0.3s;
+    z-index: 50;
+    pointer-events: none;
+  }
+  .corner-logo:hover {
+    opacity: 1;
+  }
+
+  /* Responsive: logo más pequeño en pantallas bajas */
+  @media (max-height: 740px) {
+    .corner-logo {
+      width: 120px;
+      bottom: 0.5rem;
+      right: 0.5rem;
+    }
+  }
+
+  /* En móvil, hacer la imagen aún más pequeña y más pálida */
+  @media (max-width: 640px) {
+    .corner-logo {
+      width: 100px;
+      opacity: 0.5;
+    }
+  }
+</style>
+</head>
+<body class="bg-background-light dark:bg-background-dark text-slate-900 dark:text-white min-h-screen">
+
+<!-- CONTENEDOR PRINCIPAL CON RELATIVE -->
+<div class="app-shell relative min-h-screen flex flex-col items-center justify-center p-6">
+
+<div id="view-login" class="w-full view-fade view-visible">
+<div class="w-full max-w-md mx-auto">
+<div class="flex flex-col items-center mb-10">
+<div class="size-16 bg-primary/10 border border-primary/20 rounded-2xl flex items-center justify-center mb-4">
+<span class="material-symbols-outlined text-4xl text-primary">schedule</span>
+</div>
+<h2 class="text-xs font-bold uppercase tracking-[0.3em] text-primary/80 mb-1">BePresent</h2>
+</div>
+<div class="glass-card rounded-[2rem] p-8 md:p-10">
+<div class="text-center mb-10">
+<h1 class="text-3xl font-extrabold text-white mb-3">Inicia con Google</h1>
+<p class="text-slate-400 text-sm">Autentica tu cuenta corporativa para continuar</p>
+</div>
+<div class="space-y-4">
+<button id="google-login-btn" type="button" class="w-full flex items-center justify-center gap-3 bg-white text-slate-900 font-bold py-4 rounded-xl border border-white/20 hover:border-primary transition-all duration-300 shadow-[0_0_25px_rgba(19,127,236,0.25)] hover:shadow-[0_0_35px_rgba(19,127,236,0.35)] transform hover:-translate-y-0.5">
+<img id="google-icon" alt="Google" class="w-5 h-5" src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"/>
+<span id="google-login-text">Continuar con Google</span>
+<span id="google-spinner" class="hidden ml-2 size-5 rounded-full border-2 border-slate-300 border-t-slate-900 animate-spin"></span>
+</button>
+<div class="text-xs text-slate-500 leading-relaxed text-center mt-4">
+<p>¿Tienes problemas para iniciar sesión? Contacta al encargado de tu área para obtener asistencia.</p>
+</div>
+</div>
+</div>
+<div class="mt-12">
+<div class="text-center text-slate-600">
+<p class="text-xs font-medium tracking-wide">© 2026 BePresent • v1.0.0</p>
+</div>
+</div>
+</div>
+</div>
+
+<!-- Logo decorativo en esquina inferior derecha con apariencia pálida -->
+<img src="https://raw.githubusercontent.com/aalejandr12/BePresent/refs/heads/main/Hacemos%20tus%20envios%20faciles.png" 
+     alt="Aeropost" 
+     class="corner-logo" 
+     loading="lazy"
+     onerror="this.style.display='none'" />
+
+<div id="view-dashboard" class="hidden w-full view-fade view-hidden pb-[calc(10rem+env(safe-area-inset-bottom))] md:pb-10">
+<div class="w-full max-w-4xl mx-auto flex items-center justify-center">
+<div class="w-full stagger">
+<div class="text-center mb-12">
+<div class="pulse-indicator inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-bold mb-6 tracking-wider uppercase border border-amber-500/20">
+<span class="size-2 bg-amber-500 rounded-full animate-pulse"></span>
+<span class="status-text">Pendiente entrada</span>
+            </div>
+<h1 id="greeting" class="text-4xl font-extrabold tracking-tight mb-2 bg-clip-text text-transparent bg-gradient-to-b from-slate-900 to-slate-600 dark:from-white dark:to-slate-400">
+                Buenos días, Nombre
+            </h1>
+<p id="current-date" class="text-slate-500 dark:text-slate-400 font-medium text-lg">Fecha actual</p>
+</div>
+<div class="flex flex-wrap justify-center items-center gap-4 sm:gap-6 mb-10 sm:mb-16 px-2">
+<div class="flex flex-col items-center gap-3">
+<div class="clock-digit">
+<span id="clock-hours" class="tabular-nums text-5xl sm:text-6xl font-black text-primary">00</span>
+</div>
+<span class="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Horas</span>
+</div>
+<div class="flex items-center justify-center h-24 sm:h-32 text-3xl sm:text-4xl font-black text-slate-400/40 animate-pulse">:</div>
+<div class="flex flex-col items-center gap-3">
+<div class="clock-digit">
+<span id="clock-minutes" class="tabular-nums text-5xl sm:text-6xl font-black text-primary">00</span>
+</div>
+<span class="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Minutos</span>
+</div>
+<div class="flex items-center justify-center h-24 sm:h-32 text-3xl sm:text-4xl font-black text-slate-400/40 animate-pulse">:</div>
+<div class="flex flex-col items-center gap-3">
+<div class="clock-digit">
+<span id="clock-seconds" class="tabular-nums text-5xl sm:text-6xl font-black text-slate-400 dark:text-slate-500">00</span>
+</div>
+<span class="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Segundos</span>
+</div>
+</div>
+<div class="grid grid-cols-2 md:grid-cols-4 gap-6">
+<button id="btn-entrada" type="button" class="action-btn action-btn-inactive" data-action="entrada">
+<span class="material-symbols-outlined text-4xl mb-3">login</span>
+<span class="font-bold text-sm">Entrada</span>
+<p id="status-entrada" data-slot="entrada" class="text-[10px] mt-2 font-medium opacity-60">—</p>
+</button>
+<button id="btn-salida-comer" type="button" class="action-btn border-primary/40 dark:border-primary/30 bg-transparent hover:bg-primary/5 text-slate-700 dark:text-slate-200 group" data-action="salidaComer">
+<span class="material-symbols-outlined text-4xl mb-3 text-primary">restaurant</span>
+<span class="font-bold text-sm">Salida a Comer</span>
+<p id="status-salida-comer" data-slot="salidaComer" class="text-[10px] mt-2 font-medium text-slate-400">—</p>
+</button>
+<button id="btn-regreso-comer" type="button" class="action-btn border-primary/40 dark:border-primary/30 bg-transparent hover:bg-primary/5 text-slate-700 dark:text-slate-200 group" data-action="regresoComer">
+<span class="material-symbols-outlined text-4xl mb-3 text-primary">assignment_return</span>
+<span class="font-bold text-sm">Regreso de Comer</span>
+<p id="status-regreso-comer" data-slot="regresoComer" class="text-[10px] mt-2 font-medium text-slate-400">—</p>
+</button>
+<button id="btn-salida" type="button" class="action-btn action-btn-glow group" data-action="salida">
+<span class="material-symbols-outlined text-4xl mb-3">logout</span>
+<span class="font-bold text-sm">Salida</span>
+<p id="status-salida" data-slot="salida" class="text-[10px] mt-2 font-medium text-white/70 tracking-wide uppercase">—</p>
+</button>
+</div>
+<div class="mt-16 pt-8 border-t border-slate-200 dark:border-slate-800/60 flex justify-between items-center text-slate-500 dark:text-slate-500">
+<!-- Botón de acceso rápido a centro de formularios -->
+<div class="flex items-center gap-2">
+<a href="https://sites.google.com/aeropost.com/centrodeformularios/home" target="_blank" rel="noopener noreferrer" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-primary hover:text-primary transition-all text-xs font-medium hover:bg-primary/5" title="Acceder al centro de formularios empresariales">
+<span class="material-symbols-outlined text-base">link</span>
+<span>Link Empresarial</span>
+</a>
+</div>
+<!-- Perfil y logout -->
+<div class="flex items-center gap-3 ml-auto">
+<div class="flex items-center gap-2 group cursor-pointer" id="user-profile">
+<div id="user-avatar" class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-8 ring-2 ring-slate-100 dark:ring-slate-800" style="background-image: url('https://via.placeholder.com/64x64?text=Foto');"></div>
+<div class="flex flex-col items-start leading-none">
+<p id="user-name" class="text-xs font-bold text-slate-700 dark:text-slate-300">Nombre Apellido</p>
+<p id="user-role" class="text-[10px] font-medium text-primary">Cargo</p>
+</div>
+</div>
+<button id="logout-btn" type="button" aria-label="Cerrar sesión" class="flex items-center justify-center size-9 rounded-full border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-200 hover:border-primary hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-xl">logout</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+</div> <!-- cierre del app-shell -->
+
+<!-- Toast y Modal FUERA del app-shell para evitar conflictos con transforms -->
+<div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden">
+  <div id="toast-inner" class="glass-card rounded-2xl px-4 py-3 flex items-center gap-3">
+    <span id="toast-icon" class="material-symbols-outlined text-primary">info</span>
+    <p id="toast-text" class="text-sm text-slate-200"></p>
+  </div>
+</div>
+
+<!-- Modal de selección de ubicación (FUERA del app-shell para que cubra toda la pantalla) -->
+<div id="ubicacion-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+  <div class="glass-card rounded-3xl p-8 max-w-md w-full">
+    <div class="text-center mb-8">
+      <div class="size-16 bg-primary/10 border border-primary/20 rounded-2xl flex items-center justify-center mx-auto mb-4">
+        <span class="material-symbols-outlined text-4xl text-primary">location_on</span>
+      </div>
+      <h2 class="text-2xl font-bold text-white mb-2">¿Dónde trabajas hoy?</h2>
+      <p class="text-slate-400 text-sm">Selecciona tu ubicación para comenzar el día</p>
+    </div>
+    
+    <div class="space-y-3 mb-6">
+      <button id="btn-oficina-central" type="button" class="w-full flex items-center gap-3 p-4 rounded-xl border-2 border-slate-700/50 bg-slate-800/30 text-white hover:border-primary hover:bg-primary/10 transition-all duration-300 group">
+        <span class="material-symbols-outlined text-2xl text-primary group-hover:scale-110 transition-transform">business</span>
+        <div class="flex-1 text-left">
+          <p class="font-bold">Oficina Central</p>
+          <p class="text-xs text-slate-400">Trabajando en nuestras instalaciones</p>
+        </div>
+        <span class="material-symbols-outlined text-xl text-slate-500 group-hover:text-primary group-hover:scale-110 transition-all">arrow_forward</span>
+      </button>
+      
+      <button id="btn-home-office" type="button" class="w-full flex items-center gap-3 p-4 rounded-xl border-2 border-slate-700/50 bg-slate-800/30 text-white hover:border-primary hover:bg-primary/10 transition-all duration-300 group">
+        <span class="material-symbols-outlined text-2xl text-primary group-hover:scale-110 transition-transform">home</span>
+        <div class="flex-1 text-left">
+          <p class="font-bold">Home Office</p>
+          <p class="text-xs text-slate-400">Trabajando desde casa</p>
+        </div>
+        <span class="material-symbols-outlined text-xl text-slate-500 group-hover:text-primary group-hover:scale-110 transition-all">arrow_forward</span>
+      </button>
+    </div>
+    
+    <p class="text-xs text-center text-slate-500">Esta ubicación se aplicará a todas tus marcaciones del día</p>
+  </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js";
+
+    // ====================================================================
+    // MÓDULO: Reloj, Saludo y Autenticación Firebase (Google)
+    // ====================================================================
+    (() => {
+        // === REFERENCIAS A ELEMENTOS DEL DOM ===
+        // Reloj digital (horas, minutos, segundos)
+        const hourEl = document.getElementById('clock-hours');
+        const minuteEl = document.getElementById('clock-minutes');
+        const secondEl = document.getElementById('clock-seconds');
+        
+        // Saludo dinámico y fecha
+        const greetingEl = document.getElementById('greeting');
+        const dateEl = document.getElementById('current-date');
+        
+        // Perfil de usuario
+        const userNameEl = document.getElementById('user-name');
+        const userRoleEl = document.getElementById('user-role');
+        const userAvatarEl = document.getElementById('user-avatar');
+        
+        // Vistas SPA (Single Page Application): alterna entre login y dashboard
+        const loginView = document.getElementById('view-login');
+        const dashboardView = document.getElementById('view-dashboard');
+        
+        // Botones de autenticación Firebase Google
+        const googleLoginBtn = document.getElementById('google-login-btn');
+        const logoutBtn = document.getElementById('logout-btn');
+
+        // === VARIABLES DE ESTADO ===
+        let currentUserName = 'Nombre'; // Se actualiza al hacer login
+
+        // === FUNCIONES UTILIDAD ===
+        /**
+         * Capitaliza la primera letra de un string
+         * @param {string} str - Texto a procesar
+         * @returns {string} - Texto con primer carácter en mayúscula
+         */
+        const capitalize = (str) => str.charAt(0).toUpperCase() + str.slice(1);
+
+        /**
+         * Formatea una fecha al formato DD/MM/YYYY HH:MM:SS
+         * @param {Date} date - Objeto Date
+         * @returns {string} - Fecha formateada
+         */
+        const formatFechaHora = (date) => {
+            const dia = String(date.getDate()).padStart(2, '0');
+            const mes = String(date.getMonth() + 1).padStart(2, '0');
+            const anio = date.getFullYear();
+            const horas = String(date.getHours()).padStart(2, '0');
+            const minutos = String(date.getMinutes()).padStart(2, '0');
+            const segundos = String(date.getSeconds()).padStart(2, '0');
+            return `${dia}/${mes}/${anio} ${horas}:${minutos}:${segundos}`;
+        };
+
+        // === SISTEMA DE NOTIFICACIONES (TOAST) ===
+        /**
+         * Muestra un toast (notificación) en la esquina inferior de la pantalla
+         * @param {string} msg - Mensaje a mostrar
+         * @param {string} icon - Icono Material Symbols (default: 'info')
+         * @param {number} ms - Duración en milisegundos (default: 2600)
+         */
+        const showToast = (msg, icon = 'info', ms = 2600) => {
+            const toast = document.getElementById('toast');
+            const text = document.getElementById('toast-text');
+            const ico = document.getElementById('toast-icon');
+            if (!toast || !text || !ico) return;
+
+            text.textContent = msg;
+            ico.textContent = icon;
+
+            toast.classList.remove('hidden');
+            toast.classList.add('show');
+
+            clearTimeout(showToast._t);
+            showToast._t = setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('show');
+            }, ms);
+        };
+
+        // === CONTROL DE ESTADO DEL BOTÓN LOGIN ===
+        /**
+         * Cambia el estado del botón Google Login entre cargando/normal
+         * @param {boolean} loading - true para estado cargando, false para normal
+         */
+        const setLoginLoading = (loading) => {
+            googleLoginBtn?.toggleAttribute('disabled', loading);
+            googleLoginBtn?.classList.toggle('opacity-80', loading);
+            googleLoginBtn?.classList.toggle('cursor-not-allowed', loading);
+
+            document.getElementById('google-spinner')?.classList.toggle('hidden', !loading);
+            const txt = document.getElementById('google-login-text');
+            if (txt) txt.textContent = loading ? 'Abriendo Google…' : 'Continuar con Google';
+        };
+        const formatDate = (date) => {
+            const formatted = date.toLocaleDateString('es-ES', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long'
+            });
+            return capitalize(formatted);
+        };
+
+        const getGreetingPrefix = (hours) => {
+            // Buenos días: 00:00 - 11:59
+            if (hours < 12) return 'Buenos días';
+            // Buenas tardes: 12:00 - 17:59
+            if (hours < 18) return 'Buenas tardes';
+            // Buenas noches: 18:00 - 23:59
+            return 'Buenas noches';
+        };
+
+        const renderGreeting = (now) => {
+            const prefix = getGreetingPrefix(now.getHours());
+            greetingEl.textContent = `${prefix}, ${currentUserName}`;
+        };
+
+        let lastH = null, lastM = null, lastS = null;
+
+        const tickIfChanged = (el, newVal, oldVal) => {
+            if (newVal !== oldVal) {
+                const box = el.closest('.clock-digit');
+                if (box) {
+                    box.classList.remove('tick');
+                    void box.offsetWidth;
+                    box.classList.add('tick');
+                    // Reiniciar animación del span interno
+                    const span = box.querySelector('span');
+                    if (span) {
+                        span.style.animation = 'none';
+                        void span.offsetWidth;
+                        span.style.animation = '';
+                    }
+                }
+            }
+        };
+
+        const updateClock = () => {
+            const now = new Date();
+            const h = String(now.getHours()).padStart(2, '0');
+            const m = String(now.getMinutes()).padStart(2, '0');
+            const s = String(now.getSeconds()).padStart(2, '0');
+
+            tickIfChanged(hourEl, h, lastH);
+            tickIfChanged(minuteEl, m, lastM);
+            tickIfChanged(secondEl, s, lastS);
+
+            hourEl.textContent = h;
+            minuteEl.textContent = m;
+            secondEl.textContent = s;
+
+            lastH = h; lastM = m; lastS = s;
+
+            renderGreeting(now);
+            dateEl.textContent = formatDate(now);
+        };
+
+        // Permite actualizar el nombre desde el flujo de login
+        window.updateUserGreeting = (name) => {
+            currentUserName = name || 'Nombre';
+            renderGreeting(new Date());
+        };
+
+        const updateUserProfile = (name, role, avatarUrl) => {
+            userNameEl.textContent = name || 'Nombre Apellido';
+            userRoleEl.textContent = role || 'Cargo';
+            if (avatarUrl) {
+                userAvatarEl.style.backgroundImage = `url('${avatarUrl}')`;
+            }
+        };
+
+        const statusEls = {
+            entrada: document.querySelector('[data-slot="entrada"]'),
+            salidaComer: document.querySelector('[data-slot="salidaComer"]'),
+            regresoComer: document.querySelector('[data-slot="regresoComer"]'),
+            salida: document.querySelector('[data-slot="salida"]'),
+        };
+
+        const actionButtons = {
+            entrada: document.getElementById('btn-entrada'),
+            salidaComer: document.getElementById('btn-salida-comer'),
+            regresoComer: document.getElementById('btn-regreso-comer'),
+            salida: document.getElementById('btn-salida'),
+        };
+
+        /**
+         * Actualiza el indicador de estado ("En turno") según el paso actual
+         * @param {number} paso - 0=pendiente, 1=en turno, 2=almuerzo, 3=trabajando, 4=finalizado
+         */
+        const updateStatusIndicator = (paso) => {
+            const indicator = document.querySelector('.text-center.mb-12 .pulse-indicator');
+            const dot = indicator?.querySelector('.size-2');
+            
+            const estados = {
+                0: { texto: 'Pendiente entrada', bg: 'bg-amber-500/10', text: 'text-amber-600 dark:text-amber-400', border: 'border-amber-500/20', dot: 'bg-amber-500' },
+                1: { texto: 'En turno', bg: 'bg-emerald-500/10', text: 'text-emerald-600 dark:text-emerald-400', border: 'border-emerald-500/20', dot: 'bg-emerald-500' },
+                2: { texto: 'En almuerzo', bg: 'bg-blue-500/10', text: 'text-blue-600 dark:text-blue-400', border: 'border-blue-500/20', dot: 'bg-blue-500' },
+                3: { texto: 'En turno', bg: 'bg-emerald-500/10', text: 'text-emerald-600 dark:text-emerald-400', border: 'border-emerald-500/20', dot: 'bg-emerald-500' },
+                4: { texto: 'Jornada finalizada', bg: 'bg-slate-500/10', text: 'text-slate-600 dark:text-slate-400', border: 'border-slate-500/20', dot: 'bg-slate-500' }
+            };
+
+            const estado = estados[paso] || estados[0];
+
+            // Colores para el efecto pulse
+            const pulseColors = {
+                0: { opaque: 'rgba(217, 119, 6, 0.7)', transparent: 'rgba(217, 119, 6, 0)' },      // Ámbar
+                1: { opaque: 'rgba(16, 185, 129, 0.7)', transparent: 'rgba(16, 185, 129, 0)' },     // Verde
+                2: { opaque: 'rgba(59, 130, 246, 0.7)', transparent: 'rgba(59, 130, 246, 0)' },     // Azul
+                3: { opaque: 'rgba(16, 185, 129, 0.7)', transparent: 'rgba(16, 185, 129, 0)' },     // Verde
+                4: { opaque: 'rgba(71, 85, 105, 0.7)', transparent: 'rgba(71, 85, 105, 0)' }       // Gris
+            };
+
+            // Actualizar variables CSS del pulse color
+            indicator?.style.setProperty('--pulse-color', pulseColors[paso].opaque || pulseColors[0].opaque);
+            indicator?.style.setProperty('--pulse-color-transparent', pulseColors[paso].transparent || pulseColors[0].transparent);
+
+            // Actualizar clases del contenedor
+            indicator?.classList.remove(...Array.from(indicator?.classList || []).filter(c => c.includes('bg-') || c.includes('text-') || c.includes('border-')));
+            indicator?.classList.add(...estado.bg.split(' '), ...estado.text.split(' '), ...estado.border.split(' '));
+
+            // Actualizar dot
+            if (dot) {
+                dot.classList.remove(...Array.from(dot.classList).filter(c => c.includes('bg-')));
+                dot.classList.add(...estado.dot.split(' '));
+            }
+
+            // Actualizar texto
+            if (indicator) {
+                const statusText = indicator.querySelector('.status-text');
+                if (statusText) {
+                    statusText.textContent = estado.texto;
+                }
+            }
+        };
+
+        const RESERVED_PLACEHOLDERS = {
+            entrada: 'ENTRADA_VALOR',
+            salidaComer: 'SALIDA_COMER_VALOR',
+            regresoComer: 'REGRESO_COMER_VALOR',
+            salida: 'SALIDA_VALOR'
+        };
+
+        const applyStatusValue = (slot, value) => {
+            const el = statusEls[slot];
+            if (!el) return;
+            // Si no hay valor, mostrar guion medio en lugar del placeholder
+            el.textContent = value || '—';
+            el.dataset.value = el.textContent;
+        };
+
+        const setButtonDisabled = (slot, disabled) => {
+            const btn = actionButtons[slot];
+            if (!btn) return;
+            btn.toggleAttribute('disabled', disabled);
+            btn.classList.toggle('cursor-not-allowed', disabled);
+            btn.classList.toggle('action-btn-inactive', disabled);
+            if (!disabled) {
+                btn.classList.add('action-btn-active');
+            } else {
+                btn.classList.remove('action-btn-active');
+            }
+        };
+
+        // Expuesto para Apps Script: renderiza horas/estados desde backend
+        const updateActionStatuses = (payload = {}) => {
+            applyStatusValue('entrada', payload.entrada);
+            applyStatusValue('salidaComer', payload.salidaComer);
+            applyStatusValue('regresoComer', payload.regresoComer);
+            applyStatusValue('salida', payload.salida);
+        };
+
+        // window.renderMarcaciones(...) puede ser llamado desde google.script.run
+        window.renderMarcaciones = updateActionStatuses;
+
+        // ====================================================================
+        // INTEGRACIÓN APPS SCRIPT
+        // Este HTML debe ser desplegado como Web App en Google Apps Script.
+        // La hoja está restringida a cuentas @aeropost.com y NO es accesible
+        // públicamente, por lo que la lectura debe hacerse desde Codigo.gs
+        // usando google.script.run para llamar funciones del servidor.
+        // ====================================================================
+
+        // Renderiza datos y habilita/deshabilita botones según estado del día
+        const applySheetData = (data) => {
+            if (!data) {
+                // No hay registro hoy: solo habilitar Entrada
+                updateStatusIndicator(0); // Pendiente entrada
+                setButtonDisabled('entrada', false);
+                setButtonDisabled('salidaComer', true);
+                setButtonDisabled('regresoComer', true);
+                setButtonDisabled('salida', true);
+                showToast('No se ha registrado actividad hoy. Por favor, marca tu entrada', 'info', 3000);
+                return;
+            }
+
+            // Mostrar datos en los labels
+            applyStatusValue('entrada', data.entrada || '');
+            applyStatusValue('salidaComer', data.salidaComer || '');
+            applyStatusValue('regresoComer', data.regresoComer || '');
+            applyStatusValue('salida', data.salida || '');
+
+            // Flujo PROGRESIVO y SECUENCIAL
+            // Cada paso desbloquea solo el siguiente
+            
+            if (!data.entrada) {
+                // Paso 0: Sin entrada → Habilitar solo Entrada
+                updateStatusIndicator(0); // Pendiente entrada (Ámbar)
+                setButtonDisabled('entrada', false);
+                setButtonDisabled('salidaComer', true);
+                setButtonDisabled('regresoComer', true);
+                setButtonDisabled('salida', true);
+            } else if (!data.salidaComer) {
+                // Paso 1: Con entrada, sin salida a comer → Habilitar solo Salida a Comer
+                updateStatusIndicator(1); // En turno (Verde)
+                setButtonDisabled('entrada', true);
+                setButtonDisabled('salidaComer', false);
+                setButtonDisabled('regresoComer', true);
+                setButtonDisabled('salida', true);
+            } else if (!data.regresoComer) {
+                // Paso 2: Con salida a comer, sin regreso → Habilitar solo Regreso de Comer
+                updateStatusIndicator(2); // En almuerzo (Azul)
+                setButtonDisabled('entrada', true);
+                setButtonDisabled('salidaComer', true);
+                setButtonDisabled('regresoComer', false);
+                setButtonDisabled('salida', true);
+            } else if (!data.salida) {
+                // Paso 3: Con regreso de comer, sin salida → Habilitar solo Salida
+                updateStatusIndicator(3); // En turno nuevamente (Verde)
+                setButtonDisabled('entrada', true);
+                setButtonDisabled('salidaComer', true);
+                setButtonDisabled('regresoComer', true);
+                setButtonDisabled('salida', false);
+            } else {
+                // Paso 4: Registro completo → Deshabilitar todo
+                updateStatusIndicator(4); // Jornada finalizada (Gris)
+                setButtonDisabled('entrada', true);
+                setButtonDisabled('salidaComer', true);
+                setButtonDisabled('regresoComer', true);
+                setButtonDisabled('salida', true);
+                showToast('Tu jornada laboral ha finalizado', 'check_circle', 3000);
+            }
+        };
+
+        // Exponer para que Apps Script llame después de cargar el dashboard
+        window.applySheetData = applySheetData;
+
+        /**
+         * Muestra modal de selección de ubicación.
+         * Se ejecuta cuando no hay Entrada registrada del día actual.
+         */
+        const showUbicacionModal = (email, onComplete) => {
+            const modal = document.getElementById('ubicacion-modal');
+            const btnOficina = document.getElementById('btn-oficina-central');
+            const btnHome = document.getElementById('btn-home-office');
+            
+            if (!modal || !btnOficina || !btnHome) {
+                console.error('Modal de ubicación o botones no encontrados');
+                if (onComplete) onComplete();
+                return;
+            }
+            
+            // Mostrar modal
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            
+            // Mostrar dashboard detrás del modal
+            switchToDashboard();
+            
+            // Bandera para prevenir múltiples clics
+            let isProcessing = false;
+            
+            // Función para bloquear AMBOS botones inmediatamente
+            const setProcessingState = (clickedBtn) => {
+                btnOficina.disabled = true;
+                btnHome.disabled = true;
+                btnOficina.classList.add('opacity-50', 'cursor-not-allowed');
+                btnHome.classList.add('opacity-50', 'cursor-not-allowed');
+                
+                // Cambiar texto del botón clicado a "Guardando..."
+                const textEl = clickedBtn.querySelector('div p.font-bold');
+                if (textEl) {
+                    clickedBtn.dataset.originalText = textEl.textContent;
+                    textEl.textContent = "Guardando...";
+                }
+            };
+            
+            // Función para restaurar botones en caso de error
+            const resetButtons = () => {
+                isProcessing = false;
+                btnOficina.disabled = false;
+                btnHome.disabled = false;
+                btnOficina.classList.remove('opacity-50', 'cursor-not-allowed');
+                btnHome.classList.remove('opacity-50', 'cursor-not-allowed');
+                
+                // Restaurar textos originales
+                const btnOficinaText = btnOficina.querySelector('div p.font-bold');
+                const btnHomeText = btnHome.querySelector('div p.font-bold');
+                if (btnOficinaText && btnOficina.dataset.originalText) {
+                    btnOficinaText.textContent = btnOficina.dataset.originalText;
+                }
+                if (btnHomeText && btnHome.dataset.originalText) {
+                    btnHomeText.textContent = btnHome.dataset.originalText;
+                }
+            };
+            
+            // Handler unificado para ambas ubicaciones
+            const handleUbicacionSelection = (ubicacion, btnClicked) => {
+                // GUARD: Prevenir múltiples clics
+                if (isProcessing) {
+                    console.warn('[UBICACIÓN] Ya se está procesando una selección, ignorando clic');
+                    return;
+                }
+                
+                // Marcar como procesando INMEDIATAMENTE
+                isProcessing = true;
+                setProcessingState(btnClicked); // Bloquear AMBOS botones inmediatamente
+                
+                if (typeof google !== 'undefined' && google.script) {
+                    google.script.run
+                        .withSuccessHandler((result) => {
+                            if (result.success) {
+                                showToast(`Ubicación guardada: ${ubicacion}`, 'check_circle', 1500);
+                                
+                                // Cerrar modal
+                                modal.classList.add('hidden');
+                                modal.classList.remove('flex');
+                                
+                                // CRÍTICO: Habilitar SOLO el botón Entrada (sin reload)
+                                setButtonDisabled('entrada', false);
+                                setButtonDisabled('salidaComer', true);
+                                setButtonDisabled('regresoComer', true);
+                                setButtonDisabled('salida', true);
+                                
+                                if (onComplete) onComplete();
+                            } else {
+                                showToast('Error al guardar ubicación', 'error', 3000);
+                                resetButtons();
+                            }
+                        })
+                        .withFailureHandler((err) => {
+                            console.error('Error al guardar ubicación:', err);
+                            showToast('Error al guardar ubicación', 'error', 3000);
+                            resetButtons();
+                        })
+                        .guardarUbicacionUsuario(email, ubicacion);
+                } else {
+                    console.warn('google.script no disponible');
+                    resetButtons();
+                }
+            };
+            
+            // Agregar listeners (limpiar antiguos clonando nodos)
+            const newBtnOficina = btnOficina.cloneNode(true);
+            const newBtnHome = btnHome.cloneNode(true);
+            btnOficina.parentNode.replaceChild(newBtnOficina, btnOficina);
+            btnHome.parentNode.replaceChild(newBtnHome, btnHome);
+            
+            newBtnOficina.addEventListener('click', () => handleUbicacionSelection('Oficina Central', newBtnOficina));
+            newBtnHome.addEventListener('click', () => handleUbicacionSelection('Home Office', newBtnHome));
+        };
+
+        // Función que Apps Script llamará para obtener marcaciones del usuario
+        // Debe implementarse en Codigo.gs: obtenerMarcacionesHoy(email)
+        const loadSheetDataFromAppsScript = (email, onComplete) => {
+            if (typeof google === 'undefined' || !google.script) {
+                console.warn('[STANDALONE] google.script no disponible. Deploy en Apps Script requerido.');
+                // En modo local/preview, habilitar solo Entrada por defecto
+                setButtonDisabled('entrada', false);
+                setButtonDisabled('salidaComer', true);
+                setButtonDisabled('regresoComer', true);
+                setButtonDisabled('salida', true);
+                if (onComplete) onComplete();
+                return;
+            }
+
+            google.script.run
+                .withSuccessHandler((data) => {
+                    // Si requiere ubicación, mostrar modal en lugar de dashboard
+                    if (data && data.requiereUbicacion) {
+                        showUbicacionModal(email, onComplete);
+                    } else {
+                        applySheetData(data);
+                        if (onComplete) onComplete();
+                    }
+                })
+                .withFailureHandler((err) => {
+                    console.error('[APPS SCRIPT] Error al obtener marcaciones:', err);
+                    showToast('Error al cargar datos de marcación', 'error');
+                    if (onComplete) onComplete();
+                })
+                .obtenerMarcacionesHoy(email);
+        };
+
+        // Token para prevenir que listeners colgados afecten vista incorrecta
+        let viewToken = 0;
+
+        const showView = (toDashboard) => {
+            const showEl = toDashboard ? dashboardView : loginView;
+            const hideEl = toDashboard ? loginView : dashboardView;
+
+            if (!showEl || !hideEl) return;
+
+            const token = ++viewToken;
+
+            // Mostrar el que toca
+            showEl.classList.remove('hidden');
+            // Forzar reflow para que la transición aplique
+            void showEl.offsetHeight;
+            showEl.classList.remove('view-hidden');
+            showEl.classList.add('view-visible');
+
+            // Preparar el que se oculta
+            hideEl.classList.remove('hidden'); // por si estaba hidden, permite transición
+            void hideEl.offsetHeight;
+            hideEl.classList.remove('view-visible');
+            hideEl.classList.add('view-hidden');
+
+            // Función para ocultar (solo si no hubo cambio de vista en el medio)
+            const finalizeHide = () => {
+                // Si ya hubo otro cambio de vista, no hagas nada
+                if (token !== viewToken) return;
+                hideEl.classList.add('hidden');
+            };
+
+            // Fallback: si por cualquier razón no se dispara transitionend, igual ocultamos
+            // después de 320ms (máximo esperado de transición)
+            const fallback = setTimeout(finalizeHide, 320);
+
+            // Usar { once: true } para evitar que listener quede colgado
+            hideEl.addEventListener(
+                'transitionend',
+                (e) => {
+                    if (e.propertyName !== 'opacity') return;
+                    clearTimeout(fallback);
+                    finalizeHide();
+                },
+                { once: true }
+            );
+        };
+
+        const resetSessionUi = () => {
+            // Apagar spinner de login (por si quedó pegado)
+            setLoginLoading(false);
+            
+            updateUserGreeting('Nombre');
+            updateUserProfile('Nombre Apellido', 'Cargo', "https://via.placeholder.com/64x64?text=Foto");
+            applyStatusValue('entrada', null);
+            applyStatusValue('salidaComer', null);
+            applyStatusValue('regresoComer', null);
+            applyStatusValue('salida', null);
+            setButtonDisabled('entrada', true);
+            setButtonDisabled('salidaComer', true);
+            setButtonDisabled('regresoComer', true);
+            setButtonDisabled('salida', true);
+            
+            // CRÍTICO: Cerrar modal de ubicación si está abierto
+            const modal = document.getElementById('ubicacion-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+            
+            showView(false);
+        };
+
+        const switchToDashboard = () => {
+            const wrap = dashboardView?.querySelector('.stagger');
+            wrap?.classList.remove('ready');
+            showView(true);
+            // Esperar a que la transición de vista termine antes de aplicar animaciones stagger
+            setTimeout(() => {
+                wrap?.classList.add('ready');
+            }, 100);
+        };
+
+        const isAllowedDomain = (email) => email && email.toLowerCase().endsWith('@aeropost.com');
+        const safeDisplayName = (user) => {
+            if (user?.displayName) {
+                // Solo el primer nombre
+                return user.displayName.split(' ')[0];
+            }
+            const local = user?.email?.split('@')[0] || 'Cuenta Google';
+            return capitalize(local.replace(/[._-]/g, ' ').split(' ')[0]);
+        };
+
+        // Firebase Auth (Google)
+        const firebaseConfig = {
+            apiKey: "AIzaSyBMU6x8745oG8UES7L9bY1gMfrbuUmmVZw",
+            authDomain: "marcacion-ho.firebaseapp.com",
+            projectId: "marcacion-ho",
+            storageBucket: "marcacion-ho.firebasestorage.app",
+            messagingSenderId: "676291259644",
+            appId: "1:676291259644:web:31f178119c402cacc0fb79"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+
+        // Restaura sesión al recargar
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                const email = user.email || '';
+                if (isAllowedDomain(email)) {
+                    const name = safeDisplayName(user);
+                    updateUserGreeting(name);
+                    updateUserProfile(name, email, user.photoURL);
+                    
+                    // Mantener login visible hasta que carguen los datos
+                    setLoginLoading(true);
+                    loadSheetDataFromAppsScript(email, () => {
+                        setLoginLoading(false);
+                        switchToDashboard();
+                        const ahora = new Date();
+                        console.log(`[DEPURACIÓN] Sesión restaurada | uid: ${user.uid} | email: ${email} | Fecha/Hora: ${formatFechaHora(ahora)}`);
+                    });
+                } else {
+                    signOut(auth);
+                    console.warn(`[DEPURACIÓN] Sesión cerrada por dominio no autorizado: ${email}`);
+                    resetSessionUi();
+                }
+            } else {
+                resetSessionUi();
+            }
+        });
+
+        if (googleLoginBtn) {
+            googleLoginBtn.addEventListener('click', async () => {
+                try {
+                    setLoginLoading(true);
+                    const result = await signInWithPopup(auth, provider);
+                    const user = result.user;
+                    const email = user.email || '';
+                    if (!isAllowedDomain(email)) {
+                        await signOut(auth);
+                        showToast('Solo se permite iniciar sesión con correos @aeropost.com', 'warning');
+                        console.warn(`[DEPURACIÓN] Dominio no permitido: ${email}`);
+                        return;
+                    }
+
+                    const now = new Date();
+                    const name = safeDisplayName(user);
+                    updateUserGreeting(name);
+                    updateUserProfile(name, email, user.photoURL);
+                    
+                    // Mantener spinner mientras carga los datos
+                    loadSheetDataFromAppsScript(email, () => {
+                        setLoginLoading(false);
+                        switchToDashboard();
+                        const ahora = new Date();
+                        console.log(`[DEPURACIÓN] Login Firebase OK | uid: ${user.uid} | email: ${email} | Fecha/Hora: ${formatFechaHora(ahora)}`);
+                    });
+                } catch (err) {
+                    console.error('[DEPURACIÓN] Error login Firebase', err);
+                    showToast('No se pudo iniciar sesión con Google', 'error');
+                    setLoginLoading(false);
+                    
+                    // CRÍTICO: Cerrar modal si está abierto en caso de error
+                    const modal = document.getElementById('ubicacion-modal');
+                    if (modal) {
+                        modal.classList.add('hidden');
+                        modal.classList.remove('flex');
+                    }
+                }
+            });
+        }
+
+        if (logoutBtn) {
+            logoutBtn.addEventListener('click', async () => {
+                try {
+                    await signOut(auth);
+                    // NO llamar resetSessionUi() aquí
+                    // onAuthStateChanged se encargará al detectar user=null
+                } catch (err) {
+                    console.error('[DEPURACIÓN] Error al cerrar sesión', err);
+                }
+                const ahora = new Date();
+                console.log(`[DEPURACIÓN] Acción: Cerrar sesión | Fecha/Hora: ${formatFechaHora(ahora)}`);
+            });
+        }
+
+        // ====================================================================
+        // HANDLERS DE MARCACIÓN - ENVÍO A APPS SCRIPT
+        // ====================================================================
+
+        /**
+         * Envía marcación a Google Apps Script (Event Sourcing backend).
+         * 
+         * @param {String} accion - Nombre de la acción: "Entrada", "Salida a Comer", etc.
+         * @param {HTMLElement} btn - Botón que disparó la acción (para feedback visual)
+         * 
+         * Flujo:
+         * 1. Capturar timestamp exacto y datos del usuario
+         * 2. Log en consola para auditoría local
+         * 3. Enviar a backend Apps Script (doPost)
+         * 4. Feedback visual al usuario (loading → success/error)
+         * 5. Actualizar UI según respuesta
+         */
+        const registrarMarcacion = (accion, btn) => {
+            // GUARD: Prevenir múltiples clics mientras se procesa
+            if (btn.disabled || btn.dataset.processing === 'true') {
+                console.warn('[MARCACIÓN] Botón ya está procesando, ignorando clic');
+                return;
+            }
+            
+            const ahora = new Date();
+            const horaFormateada = formatFechaHora(ahora); // dd/mm/yyyy HH:MM:SS
+            const user = auth.currentUser;
+            
+            if (!user || !user.email) {
+                showToast('Error: Usuario no autenticado', 'error', 3000);
+                return;
+            }
+            
+            // Datos exactos a enviar (Event Sourcing)
+            const payload = {
+                email: user.email,
+                accion: accion,
+                timestamp: ahora.toISOString(), // ISO 8601 para backend
+                horaFormateada: horaFormateada // Formato visual dd/mm/yyyy HH:MM:SS
+            };
+            
+            // Log de auditoría local
+            console.log(`[MARCACIÓN] ${accion} | ${horaFormateada} | ${user.email}`);
+            console.log('[PAYLOAD]', payload);
+            
+            // BLOQUEO INMEDIATO: Deshabilitar botón y marcar como procesando
+            btn.disabled = true;
+            btn.dataset.processing = 'true';
+            btn.classList.add('scale-95', 'opacity-60', 'cursor-not-allowed');
+            const icon = btn.querySelector('.material-symbols-outlined');
+            const originalIcon = icon?.textContent || 'check_circle';
+            if (icon) icon.textContent = 'hourglass_top';
+            
+            // Enviar a Apps Script
+            // Nota: En modo standalone (sin Apps Script), usar fetch al Web App URL
+            if (typeof google !== 'undefined' && google.script) {
+                // Modo Apps Script nativo - llamar a procesarMarcacion directamente
+                google.script.run
+                    .withSuccessHandler((response) => {
+                        handleMarcacionSuccess(response, accion, btn, icon, originalIcon);
+                    })
+                    .withFailureHandler((error) => {
+                        handleMarcacionError(error, accion, btn, icon, originalIcon);
+                    })
+                    .procesarMarcacion(payload);
+            } else {
+                // Modo Web App (standalone deployment)
+                // URL del Web App: obtener de "Deploy as web app"
+                const webAppUrl = 'TU_WEB_APP_URL_AQUI'; // Reemplazar con URL real
+                
+                fetch(webAppUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                })
+                .then(res => res.json())
+                .then(response => {
+                    handleMarcacionSuccess(response, accion, btn, icon, originalIcon);
+                })
+                .catch(error => {
+                    handleMarcacionError(error, accion, btn, icon, originalIcon);
+                });
+            }
+        };
+
+        /**
+         * Maneja respuesta exitosa de marcación.
+         */
+        const handleMarcacionSuccess = (response, accion, btn, icon, originalIcon) => {
+            console.log('[SUCCESS]', response);
+            
+            // Mostrar logs de diagnóstico si están disponibles
+            if (response.debugLogs && response.debugLogs.length > 0) {
+                console.log('%c🔍 LOGS DE DIAGNÓSTICO (Backend):', 'color: #3b82f6; font-weight: bold; font-size: 14px;');
+                response.debugLogs.forEach(log => {
+                    console.log('%c  ' + log, 'color: #6b7280;');
+                });
+            }
+            
+            // Remover flag de procesamiento
+            btn.dataset.processing = 'false';
+            
+            // Restaurar visual pero mantener deshabilitado (el siguiente paso lo habilitará)
+            btn.classList.remove('scale-95', 'opacity-60', 'cursor-not-allowed');
+            if (icon) icon.textContent = 'check_circle';
+            btn.classList.add('border-emerald-500/60', 'text-emerald-500');
+            
+            // Toast de confirmación con mensaje personalizado del backend o genérico
+            const mensajeToast = response.mensajePersonalizado || `${accion} registrada correctamente`;
+            showToast(mensajeToast, 'check_circle', 3000);
+            
+            // Actualizar estado de la UI (deshabilitar botón actual, habilitar siguiente)
+            setTimeout(() => {
+                if (icon) icon.textContent = originalIcon;
+                btn.classList.remove('border-emerald-500/60', 'text-emerald-500');
+                
+                // Recargar estado desde el servidor para sincronizar
+                const user = auth.currentUser;
+                if (user && user.email) {
+                    loadSheetDataFromAppsScript(user.email);
+                }
+            }, 1500);
+        };
+
+        /**
+         * Maneja error en marcación.
+         * NOTA: En caso de error, se DESBLOQUEA el botón para permitir reintentar.
+         */
+        const handleMarcacionError = (error, accion, btn, icon, originalIcon) => {
+            console.error('[ERROR]', error);
+            
+            // Remover flag de procesamiento y desbloquear (para permitir reintento)
+            btn.dataset.processing = 'false';
+            btn.disabled = false;
+            
+            // Restaurar visual
+            btn.classList.remove('scale-95', 'opacity-60', 'cursor-not-allowed');
+            if (icon) icon.textContent = originalIcon;
+            
+            // Toast de error con instrucción de reintentar
+            const errorMsg = error.message || error.toString() || 'Error al registrar marcación';
+            showToast(`❌ ${errorMsg}. Puedes reintentar.`, 'error', 5000);
+        };
+
+        /**
+         * Adjunta listeners a botones de acción para enviar marcaciones.
+         * Reemplaza sistema anterior de logs de depuración con integración real.
+         */
+        const attachMarcacionHandlers = () => {
+            const btnEntrada = document.getElementById('btn-entrada');
+            const btnSalidaComer = document.getElementById('btn-salida-comer');
+            const btnRegresoComer = document.getElementById('btn-regreso-comer');
+            const btnSalida = document.getElementById('btn-salida');
+            
+            // Mapeo de botones a nombres de acción
+            const actionMap = {
+                'btn-entrada': 'Entrada',
+                'btn-salida-comer': 'Salida a Comer',
+                'btn-regreso-comer': 'Regreso de Comer',
+                'btn-salida': 'Salida'
+            };
+            
+            [btnEntrada, btnSalidaComer, btnRegresoComer, btnSalida].forEach((btn) => {
+                if (!btn) return;
+                
+                btn.addEventListener('click', function() {
+                    if (this.disabled) return;
+                    
+                    const accion = actionMap[this.id];
+                    if (!accion) {
+                        console.error('Acción no mapeada para botón:', this.id);
+                        return;
+                    }
+                    
+                    registrarMarcacion(accion, this);
+                });
+            });
+        };
+
+        const startPreciseClock = () => {
+            const tick = () => {
+                updateClock();
+                const now = new Date();
+                const msToNext = 1000 - now.getMilliseconds();
+                setTimeout(tick, msToNext);
+            };
+            tick();
+        };
+
+        updateClock();
+        startPreciseClock();
+        attachMarcacionHandlers();
+    })();
+</script>
+
+</body></html>
