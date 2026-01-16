@@ -748,23 +748,25 @@
             const handleOficina = async () => {
                 btnOficina.disabled = true;
                 btnHome.disabled = true;
+                btnOficina.style.opacity = '0.5';
+                btnHome.style.opacity = '0.5';
                 
                 if (typeof google !== 'undefined' && google.script) {
                     google.script.run
                         .withSuccessHandler((result) => {
-                            modal.classList.add('hidden');
-                            modal.classList.remove('flex');
-                            
                             if (result.success) {
-                                showToast('Ubicación guardada: Oficina Central', 'check_circle', 2000);
-                                // Cargar datos con ubicación ya establecida
-                                const wrap = dashboardView?.querySelector('.stagger');
-                                wrap?.classList.add('ready');
-                                if (onComplete) onComplete();
+                                showToast('Ubicación guardada: Oficina Central', 'check_circle', 1500);
+                                // Recargar datos para que muestre estado correcto (sin entrada aún)
+                                loadSheetDataFromAppsScript(email, () => {
+                                    modal.classList.add('hidden');
+                                    modal.classList.remove('flex');
+                                });
                             } else {
                                 showToast('Error al guardar ubicación', 'error', 3000);
                                 btnOficina.disabled = false;
                                 btnHome.disabled = false;
+                                btnOficina.style.opacity = '1';
+                                btnHome.style.opacity = '1';
                             }
                         })
                         .withFailureHandler((err) => {
@@ -772,6 +774,8 @@
                             showToast('Error al guardar ubicación', 'error', 3000);
                             btnOficina.disabled = false;
                             btnHome.disabled = false;
+                            btnOficina.style.opacity = '1';
+                            btnHome.style.opacity = '1';
                         })
                         .guardarUbicacionUsuario(email, 'Oficina Central');
                 }
@@ -781,23 +785,25 @@
             const handleHome = async () => {
                 btnOficina.disabled = true;
                 btnHome.disabled = true;
+                btnOficina.style.opacity = '0.5';
+                btnHome.style.opacity = '0.5';
                 
                 if (typeof google !== 'undefined' && google.script) {
                     google.script.run
                         .withSuccessHandler((result) => {
-                            modal.classList.add('hidden');
-                            modal.classList.remove('flex');
-                            
                             if (result.success) {
-                                showToast('Ubicación guardada: Home Office', 'check_circle', 2000);
-                                // Cargar datos con ubicación ya establecida
-                                const wrap = dashboardView?.querySelector('.stagger');
-                                wrap?.classList.add('ready');
-                                if (onComplete) onComplete();
+                                showToast('Ubicación guardada: Home Office', 'check_circle', 1500);
+                                // Recargar datos para que muestre estado correcto (sin entrada aún)
+                                loadSheetDataFromAppsScript(email, () => {
+                                    modal.classList.add('hidden');
+                                    modal.classList.remove('flex');
+                                });
                             } else {
                                 showToast('Error al guardar ubicación', 'error', 3000);
                                 btnOficina.disabled = false;
                                 btnHome.disabled = false;
+                                btnOficina.style.opacity = '1';
+                                btnHome.style.opacity = '1';
                             }
                         })
                         .withFailureHandler((err) => {
@@ -805,6 +811,8 @@
                             showToast('Error al guardar ubicación', 'error', 3000);
                             btnOficina.disabled = false;
                             btnHome.disabled = false;
+                            btnOficina.style.opacity = '1';
+                            btnHome.style.opacity = '1';
                         })
                         .guardarUbicacionUsuario(email, 'Home Office');
                 }

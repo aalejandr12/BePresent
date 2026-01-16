@@ -408,7 +408,7 @@ function procesaMarcacionInternal(ss, data, logId) {
     }
     
     // TRANSACCIÓN 1: Escribir/actualizar en Marcacion
-    const writeMarcacionResult = writeMarcacion(marcacionSheet, data, usuario);
+    const writeMarcacionResult = writeMarcacion(marcacionSheet, data, usuario, usuariosSheet);
     
     // TRANSACCIÓN 2: Actualizar estado en Usuarios
     // Pasar ss y timestamp para validar que no haya eventos más recientes
@@ -455,15 +455,31 @@ function procesaMarcacionInternal(ss, data, logId) {
  * @param {Sheet} sheet - Hoja Marcacion
  * @param {Object} data - Datos de marcación
  * @param {Object} usuario - Datos del usuario (código, nombre)
+ * @param {Sheet} usuariosSheet - Hoja Usuarios (para obtener ubicación guardada)
  * @returns {number} Número de fila afectada
  * 
  * Columnas Marcacion:
  * A: Código | B: Nombre | C: Lugar | D: Entrada | E: Salida a Comer
  * F: Regreso | G: Salida | H: Correo
  */
-function writeMarcacion(sheet, data, usuario) {
+function writeMarcacion(sheet, data, usuario, usuariosSheet) {
   const allData = sheet.getDataRange().getValues();
   const today = extraerFecha(data.horaFormateada); // Solo fecha sin hora
+  
+  // Obtener ubicación guardada del usuario
+  let ubicacionUsuario = CONFIG.DEFAULT_LOCATION;
+  if (usuariosSheet) {
+    const usuariosData = usuariosSheet.getDataRange().getValues();
+    for (let i = 1; i < usuariosData.length; i++) {
+      if (usuariosData[i][4] === data.email) { // Columna E (0-indexed = 4)
+        const ubicacion = usuariosData[i][3]; // Columna D (0-indexed = 3)
+        if (ubicacion) {
+          ubicacionUsuario = ubicacion;
+        }
+        break;
+      }
+    }
+  }
   
   // Array para logs de diagnóstico
   const debugLogs = [];
@@ -471,6 +487,7 @@ function writeMarcacion(sheet, data, usuario) {
   debugLogs.push('=== BÚSQUEDA DE FILA ===');
   debugLogs.push('Fecha de hoy extraída: "' + today + '"');
   debugLogs.push('Email a buscar: "' + data.email + '"');
+  debugLogs.push('Ubicación usuario: "' + ubicacionUsuario + '"');
   debugLogs.push('Total de filas: ' + allData.length);
   
   Logger.log('=== BÚSQUEDA DE FILA ===');
@@ -555,7 +572,7 @@ function writeMarcacion(sheet, data, usuario) {
     const newRow = [
       usuario.codigo,           // A: Código
       usuario.nombre,           // B: Nombre
-      CONFIG.DEFAULT_LOCATION,  // C: Lugar
+      ubicacionUsuario,         // C: Lugar (ubicación guardada del usuario)
       '',                       // D: Hora de Entrada
       '',                       // E: Hora Salida a Comer
       '',                       // F: Hora Regreso
