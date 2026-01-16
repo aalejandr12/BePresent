@@ -244,12 +244,205 @@ Frontend (Index.html):
 - UI/UX
 - Autenticación
 - Estado local
+- Modal de selección de ubicación
 
 Backend (Codigo.gs):
 - Lógica de negocio
 - Persistencia
 - Validación
 - Notificaciones
+- Guardado de ubicación del usuario
+```
+
+### 5. Guard Clauses Pattern
+
+**Propósito**: Prevenir race conditions y múltiples ejecuciones simultáneas.
+
+**Implementación en Modal de Ubicación**:
+```javascript
+const handleUbicacionSelection = (ubicacion, btnClicked) => {
+    // GUARD: Prevenir múltiples clics
+    if (isProcessing) {
+        console.warn('[UBICACIÓN] Ya se está procesando, ignorando clic');
+        return; // ← Salida temprana
+    }
+    
+    // Marcar como procesando INMEDIATAMENTE
+    isProcessing = true;
+    setProcessingState(btnClicked);
+    
+    // Operación async...
+    google.script.run
+        .withSuccessHandler((result) => {
+            // Reset flag on complete
+            isProcessing = false;
+        })
+        .withFailureHandler((err) => {
+            // Reset flag on error
+            resetButtons();
+        })
+        .guardarUbicacionUsuario(email, ubicacion);
+};
+```
+
+**Ventajas**:
+- Previene race conditions
+- Evita múltiples peticiones simultáneas
+- Feedback visual inmediato
+- Recuperación ante errores
+
+---
+
+## 📍 Sistema de Modal de Ubicación
+
+### Arquitectura del Modal
+
+**Componentes**:
+```
+┌─────────────────────────────────────────┐
+│          <body>                         │
+│  ┌───────────────────────────────────┐  │
+│  │     app-shell container          │  │
+│  │  (con CSS transform/filter)      │  │
+│  │  ┌─────────────────────────────┐ │  │
+│  │  │   view-login               │ │  │
+│  │  └─────────────────────────────┘ │  │
+│  │  ┌─────────────────────────────┐ │  │
+│  │  │   corner-logo (z-50)       │ │  │
+│  │  └─────────────────────────────┘ │  │
+│  │  ┌─────────────────────────────┐ │  │
+│  │  │   view-dashboard           │ │  │
+│  │  └─────────────────────────────┘ │  │
+│  └───────────────────────────────────┘  │
+│                                         │
+│  ┌───────────────────────────────────┐  │
+│  │   toast (z-50)                   │  │ ← FUERA de app-shell
+│  └───────────────────────────────────┘  │
+│                                         │
+│  ┌───────────────────────────────────┐  │
+│  │   ubicacion-modal (z-100)        │  │ ← FUERA de app-shell
+│  │   ┌─────────────────────────┐    │  │
+│  │   │ backdrop (blur)         │    │  │
+│  │   │  ┌───────────────────┐  │    │  │
+│  │   │  │ Modal Content    │  │    │  │
+│  │   │  │ ┌─────────────┐  │  │    │  │
+│  │   │  │ │ Oficina     │  │  │    │  │
+│  │   │  │ └─────────────┘  │  │    │  │
+│  │   │  │ ┌─────────────┐  │  │    │  │
+│  │   │  │ │ Home Office │  │  │    │  │
+│  │   │  │ └─────────────┘  │  │    │  │
+│  │   │  └───────────────────┘  │    │  │
+│  │   └─────────────────────────┘    │  │
+│  └───────────────────────────────────┘  │
+└─────────────────────────────────────────┘
+```
+
+### Problema de CSS Transform y Position Fixed
+
+**❌ PROBLEMA ORIGINAL**:
+```html
+<div class="app-shell view-fade"> <!-- tiene transform/filter -->
+  <div id="view-dashboard">
+    <div id="ubicacion-modal" class="fixed inset-0">
+      <!-- Modal NO cubre toda la pantalla -->
+    </div>
+  </div>
+</div>
+```
+
+**Causa Raíz**:
+- Cuando un elemento padre tiene `transform`, `filter`, o `perspective`
+- Crea un nuevo **stacking context**
+- `position: fixed` ya NO se posiciona relativo al viewport
+- Se posiciona relativo al ancestro con transform
+
+**✅ SOLUCIÓN IMPLEMENTADA**:
+```html
+<div class="app-shell view-fade">
+  <div id="view-dashboard">
+    <!-- contenido del dashboard -->
+  </div>
+</div> <!-- ← Cierre del app-shell -->
+
+<!-- Modal FUERA del app-shell -->
+<div id="ubicacion-modal" class="fixed inset-0 z-[100]">
+  <!-- Modal SÍ cubre toda la pantalla -->
+</div>
+```
+
+**Resultado**:
+- Modal es hijo directo de `<body>`
+- `position: fixed` funciona correctamente
+- Backdrop cubre toda la pantalla
+- z-index: 100 garantiza que está sobre todo lo demás
+
+### Z-Index Hierarchy
+
+```
+z-index: 100 → Modal de Ubicación (máxima prioridad)
+z-index: 50  → Logo Aeropost (decorativo)
+z-index: 50  → Toast (notificaciones)
+z-index: auto → Dashboard, Login, etc.
+```
+
+### Flujo de Usuario - Primera Entrada del Día
+
+```
+1. Usuario hace login
+   ↓
+2. loadSheetDataFromAppsScript()
+   google.script.run.obtenerMarcacionesHoy(email)
+   ↓
+3. Backend verifica marcaciones del día
+   const marcacionesHoy = sheet.getDataRange()
+     .getValues()
+     .filter(row => 
+       row[0].includes(email) && 
+       esHoy(row[2]) &&
+       row[4] === "Entrada"
+     );
+   ↓
+4. Si marcacionesHoy.length === 0:
+   return { requiereUbicacion: true, ... }
+   ↓
+5. Frontend detecta flag
+   if (data.requiereUbicacion) {
+     showUbicacionModal(email, () => {
+       // Callback: habilita botón Entrada
+     });
+   }
+   ↓
+6. Modal se muestra (z-100, backdrop blur)
+   Usuario ve dos opciones:
+   - 📍 Oficina Central
+   - 🏠 Home Office
+   ↓
+7. Usuario hace clic en una opción
+   handleUbicacionSelection(ubicacion, btnClicked)
+   ↓
+8. Guard clause verifica isProcessing
+   if (isProcessing) return; // ← CRÍTICO
+   ↓
+9. Flag activado + Botones bloqueados
+   isProcessing = true;
+   btnOficina.disabled = true;
+   btnHome.disabled = true;
+   textEl.textContent = "Guardando...";
+   ↓
+10. Backend guarda ubicación
+    google.script.run.guardarUbicacionUsuario(email, ubicacion)
+    → Usuarios sheet columna D
+    ↓
+11. Success handler
+    - showToast("Ubicación guardada: ...")
+    - Modal oculto (classList.add('hidden'))
+    - setButtonDisabled('entrada', false)
+    - Otros botones permanecen disabled
+    ↓
+12. Usuario ahora puede hacer Entrada
+    registrarMarcacion('Entrada')
+    → writeMarcacion() lee ubicación de Usuarios
+    → Crea fila en Marcacion con ubicación
 ```
 
 ---

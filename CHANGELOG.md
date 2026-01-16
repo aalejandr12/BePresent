@@ -1,5 +1,142 @@
 # 📝 BePresent - Registro de Cambios (Changelog)
 
+## Versión 1.3.1 - 16/01/2026
+
+### 🐛 Correcciones Críticas
+
+#### **FIX: Pantalla Oscura en Login/Logout**
+- **Problema**: A veces al hacer login o logout la pantalla se quedaba oscura (ambos views con `hidden`)
+- **Causa Raíz**: Listeners de `transitionend` quedaban "colgados" si la transición se interrumpía
+- **Síntoma**: 
+  - Se llamaba `showView()` varias veces seguidas
+  - Los listeners antiguos podían quedar pegados
+  - Al ejecutar la transición, listener viejo disparaba y ocultaba el elemento incorrecto
+  - Resultado: ambos `#view-login` y `#view-dashboard` quedaban `hidden`
+
+**Solución implementada**:
+1. **Token para invalidar listeners antiguos** (líneas ~876-877):
+   ```javascript
+   let viewToken = 0;
+   const showView = (toDashboard) => {
+       const token = ++viewToken; // Cada llamada incrementa token
+       const finalizeHide = () => {
+           if (token !== viewToken) return; // Si cambió de vista, no hagas nada
+           hideEl.classList.add('hidden');
+       };
+   };
+   ```
+
+2. **`{ once: true }` para eliminar listeners automáticamente**:
+   - Garantiza que listener se elimina después de disparar
+   - Previene que quede "colgado"
+
+3. **Fallback con setTimeout (320ms)**:
+   - Si `transitionend` no dispara, setTimeout ejecuta `finalizeHide()`
+   - Combina token + setTimeout = protección doble
+
+4. **Permitir transición incluso si estaba hidden**:
+   ```javascript
+   hideEl.classList.remove('hidden'); // Permite que transición aplique
+   void hideEl.offsetHeight; // Forzar reflow
+   ```
+
+5. **Limpiar modal en `resetSessionUi()`** (líneas ~924-954):
+   - Cierra modal de ubicación si está abierto
+   - Apaga spinner de login si quedó pegado
+
+6. **Evitar doble reset en logout** (líneas ~1025-1037):
+   - `logoutBtn` NO llama `resetSessionUi()` directamente
+   - Deja que `onAuthStateChanged` se encargue (una sola fuente de verdad)
+
+**Archivos modificados**: `Index.html`
+
+**Testing**: Para verificar que funciona correctamente:
+```javascript
+// En DevTools Console después de logout
+document.getElementById('view-login').className
+document.getElementById('view-dashboard').className
+document.getElementById('ubicacion-modal').className
+// Debería mostrar que view-login está visible y ubicacion-modal hidden
+```
+
+**Documentación**: Ver [SOLUCION_PANTALLA_OSCURA.md](SOLUCION_PANTALLA_OSCURA.md)
+
+---
+
+## Versión 1.3.0 - 16/01/2026
+
+### ✨ Nuevas Funcionalidades
+
+#### **FEATURE: Modal de Selección de Ubicación**
+- **Descripción**: Modal que aparece en primer inicio de sesión diario para seleccionar ubicación de trabajo
+- **Trigger**: Se muestra cuando `requiereUbicacion: true` (usuario sin Entrada registrada hoy)
+- **Opciones disponibles**:
+  - 📍 Oficina Central
+  - 🏠 Home Office
+- **Características**:
+  - Modal posicionado fuera del `app-shell` para evitar conflictos con CSS transforms
+  - z-index: 100 (superior al logo que tiene z-index: 50)
+  - Sistema de bloqueo doble: bandera `isProcessing` + disabled buttons
+  - Feedback visual: texto cambia a "Guardando..." al hacer clic
+  - Prevención de múltiples clics simultáneos
+- **Backend**:
+  - Nueva función `guardarUbicacionUsuario(email, ubicacion)`: Guarda en Usuarios sheet (columna D)
+  - Función `obtenerMarcacionesHoy()` modificada: Retorna `requiereUbicacion` flag
+  - Función `writeMarcacion()` mejorada: Lee ubicación guardada del usuario
+- **Frontend**:
+  - Función `showUbicacionModal(email, onComplete)` con control anti-doble-clic
+  - Guard clause: `if (isProcessing) return;`
+  - Bloqueo inmediato de ambos botones al hacer clic
+  - Cierre automático del modal tras guardado exitoso
+  - Habilita directamente botón "Entrada" sin reload
+- **Estructura HTML**:
+  ```html
+  <!-- Modal FUERA del app-shell (evita transform conflicts) -->
+  <div id="ubicacion-modal" class="fixed inset-0 z-[100] ...">
+    <button id="btn-oficina-central">...</button>
+    <button id="btn-home-office">...</button>
+  </div>
+  ```
+- **Commit**: Pendiente - "Modal ubicación: z-index 100, anti-doble-clic, estructura correcta"
+
+**Flujo de Selección de Ubicación**:
+```javascript
+// 1. Login exitoso → Backend verifica marcaciones
+obtenerMarcacionesHoy(email) → { requiereUbicacion: true }
+
+// 2. Frontend muestra modal
+loadSheetDataFromAppsScript() 
+  → if (data.requiereUbicacion) showUbicacionModal()
+
+// 3. Usuario selecciona ubicación
+handleUbicacionSelection('Oficina Central')
+  → isProcessing = true (GUARD)
+  → setProcessingState() // Bloquea AMBOS botones + "Guardando..."
+  → google.script.run.guardarUbicacionUsuario(email, ubicacion)
+
+// 4. Backend guarda en Usuarios sheet (columna D)
+guardarUbicacionUsuario() → { success: true }
+
+// 5. Frontend cierra modal y habilita Entrada
+  → Modal oculto
+  → setButtonDisabled('entrada', false)
+  → Botones de marcación en estado correcto
+
+// 6. Usuario hace Entrada
+registrarMarcacion('Entrada')
+  → writeMarcacion() lee ubicación guardada de Usuarios
+  → Crea fila en Marcacion con ubicación correcta
+```
+
+**Arquitectura y Patrones**:
+- **Separación de capas**: Modal fuera de containers con transforms
+- **Guard clauses**: Prevención de race conditions con `isProcessing`
+- **State management**: Manejo explícito de estados de botones
+- **Error recovery**: Función `resetButtons()` para casos de fallo
+- **Visual feedback**: Cambio de texto + opacidad durante procesamiento
+
+---
+
 ## Versión 1.2.0 - 15/01/2026
 
 ### ✨ Nuevas Funcionalidades

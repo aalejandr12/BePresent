@@ -330,7 +330,11 @@
 </div>
 </div>
 </div>
+</div>
 
+</div> <!-- cierre del app-shell -->
+
+<!-- Toast y Modal FUERA del app-shell para evitar conflictos con transforms -->
 <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden">
   <div id="toast-inner" class="glass-card rounded-2xl px-4 py-3 flex items-center gap-3">
     <span id="toast-icon" class="material-symbols-outlined text-primary">info</span>
@@ -338,9 +342,9 @@
   </div>
 </div>
 
-<!-- Modal de selección de ubicación -->
-<div id="ubicacion-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-  <div class="glass-card rounded-3xl p-8 max-w-md w-full animate-in fade-in zoom-in">
+<!-- Modal de selección de ubicación (FUERA del app-shell para que cubra toda la pantalla) -->
+<div id="ubicacion-modal" class="fixed inset-0 z-[100] hidden items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+  <div class="glass-card rounded-3xl p-8 max-w-md w-full">
     <div class="text-center mb-8">
       <div class="size-16 bg-primary/10 border border-primary/20 rounded-2xl flex items-center justify-center mx-auto mb-4">
         <span class="material-symbols-outlined text-4xl text-primary">location_on</span>
@@ -731,8 +735,8 @@
             const btnOficina = document.getElementById('btn-oficina-central');
             const btnHome = document.getElementById('btn-home-office');
             
-            if (!modal) {
-                console.error('Modal de ubicación no encontrado');
+            if (!modal || !btnOficina || !btnHome) {
+                console.error('Modal de ubicación o botones no encontrados');
                 if (onComplete) onComplete();
                 return;
             }
@@ -741,91 +745,100 @@
             modal.classList.remove('hidden');
             modal.classList.add('flex');
             
-            // Mostrar dashboard detrás del modal (animación)
+            // Mostrar dashboard detrás del modal
             switchToDashboard();
             
-            // Handler para Oficina Central
-            const handleOficina = async () => {
+            // Bandera para prevenir múltiples clics
+            let isProcessing = false;
+            
+            // Función para bloquear AMBOS botones inmediatamente
+            const setProcessingState = (clickedBtn) => {
                 btnOficina.disabled = true;
                 btnHome.disabled = true;
-                btnOficina.style.opacity = '0.5';
-                btnHome.style.opacity = '0.5';
+                btnOficina.classList.add('opacity-50', 'cursor-not-allowed');
+                btnHome.classList.add('opacity-50', 'cursor-not-allowed');
+                
+                // Cambiar texto del botón clicado a "Guardando..."
+                const textEl = clickedBtn.querySelector('div p.font-bold');
+                if (textEl) {
+                    clickedBtn.dataset.originalText = textEl.textContent;
+                    textEl.textContent = "Guardando...";
+                }
+            };
+            
+            // Función para restaurar botones en caso de error
+            const resetButtons = () => {
+                isProcessing = false;
+                btnOficina.disabled = false;
+                btnHome.disabled = false;
+                btnOficina.classList.remove('opacity-50', 'cursor-not-allowed');
+                btnHome.classList.remove('opacity-50', 'cursor-not-allowed');
+                
+                // Restaurar textos originales
+                const btnOficinaText = btnOficina.querySelector('div p.font-bold');
+                const btnHomeText = btnHome.querySelector('div p.font-bold');
+                if (btnOficinaText && btnOficina.dataset.originalText) {
+                    btnOficinaText.textContent = btnOficina.dataset.originalText;
+                }
+                if (btnHomeText && btnHome.dataset.originalText) {
+                    btnHomeText.textContent = btnHome.dataset.originalText;
+                }
+            };
+            
+            // Handler unificado para ambas ubicaciones
+            const handleUbicacionSelection = (ubicacion, btnClicked) => {
+                // GUARD: Prevenir múltiples clics
+                if (isProcessing) {
+                    console.warn('[UBICACIÓN] Ya se está procesando una selección, ignorando clic');
+                    return;
+                }
+                
+                // Marcar como procesando INMEDIATAMENTE
+                isProcessing = true;
+                setProcessingState(btnClicked); // Bloquear AMBOS botones inmediatamente
                 
                 if (typeof google !== 'undefined' && google.script) {
                     google.script.run
                         .withSuccessHandler((result) => {
                             if (result.success) {
-                                showToast('Ubicación guardada: Oficina Central', 'check_circle', 1500);
-                                // Recargar datos para que muestre estado correcto (sin entrada aún)
-                                loadSheetDataFromAppsScript(email, () => {
-                                    modal.classList.add('hidden');
-                                    modal.classList.remove('flex');
-                                });
+                                showToast(`Ubicación guardada: ${ubicacion}`, 'check_circle', 1500);
+                                
+                                // Cerrar modal
+                                modal.classList.add('hidden');
+                                modal.classList.remove('flex');
+                                
+                                // CRÍTICO: Habilitar SOLO el botón Entrada (sin reload)
+                                setButtonDisabled('entrada', false);
+                                setButtonDisabled('salidaComer', true);
+                                setButtonDisabled('regresoComer', true);
+                                setButtonDisabled('salida', true);
+                                
+                                if (onComplete) onComplete();
                             } else {
                                 showToast('Error al guardar ubicación', 'error', 3000);
-                                btnOficina.disabled = false;
-                                btnHome.disabled = false;
-                                btnOficina.style.opacity = '1';
-                                btnHome.style.opacity = '1';
+                                resetButtons();
                             }
                         })
                         .withFailureHandler((err) => {
                             console.error('Error al guardar ubicación:', err);
                             showToast('Error al guardar ubicación', 'error', 3000);
-                            btnOficina.disabled = false;
-                            btnHome.disabled = false;
-                            btnOficina.style.opacity = '1';
-                            btnHome.style.opacity = '1';
+                            resetButtons();
                         })
-                        .guardarUbicacionUsuario(email, 'Oficina Central');
+                        .guardarUbicacionUsuario(email, ubicacion);
+                } else {
+                    console.warn('google.script no disponible');
+                    resetButtons();
                 }
             };
             
-            // Handler para Home Office
-            const handleHome = async () => {
-                btnOficina.disabled = true;
-                btnHome.disabled = true;
-                btnOficina.style.opacity = '0.5';
-                btnHome.style.opacity = '0.5';
-                
-                if (typeof google !== 'undefined' && google.script) {
-                    google.script.run
-                        .withSuccessHandler((result) => {
-                            if (result.success) {
-                                showToast('Ubicación guardada: Home Office', 'check_circle', 1500);
-                                // Recargar datos para que muestre estado correcto (sin entrada aún)
-                                loadSheetDataFromAppsScript(email, () => {
-                                    modal.classList.add('hidden');
-                                    modal.classList.remove('flex');
-                                });
-                            } else {
-                                showToast('Error al guardar ubicación', 'error', 3000);
-                                btnOficina.disabled = false;
-                                btnHome.disabled = false;
-                                btnOficina.style.opacity = '1';
-                                btnHome.style.opacity = '1';
-                            }
-                        })
-                        .withFailureHandler((err) => {
-                            console.error('Error al guardar ubicación:', err);
-                            showToast('Error al guardar ubicación', 'error', 3000);
-                            btnOficina.disabled = false;
-                            btnHome.disabled = false;
-                            btnOficina.style.opacity = '1';
-                            btnHome.style.opacity = '1';
-                        })
-                        .guardarUbicacionUsuario(email, 'Home Office');
-                }
-            };
-            
-            // Agregar listeners (remover antiguos si existen)
+            // Agregar listeners (limpiar antiguos clonando nodos)
             const newBtnOficina = btnOficina.cloneNode(true);
             const newBtnHome = btnHome.cloneNode(true);
             btnOficina.parentNode.replaceChild(newBtnOficina, btnOficina);
             btnHome.parentNode.replaceChild(newBtnHome, btnHome);
             
-            newBtnOficina.addEventListener('click', handleOficina);
-            newBtnHome.addEventListener('click', handleHome);
+            newBtnOficina.addEventListener('click', () => handleUbicacionSelection('Oficina Central', newBtnOficina));
+            newBtnHome.addEventListener('click', () => handleUbicacionSelection('Home Office', newBtnHome));
         };
 
         // Función que Apps Script llamará para obtener marcaciones del usuario
@@ -860,31 +873,57 @@
                 .obtenerMarcacionesHoy(email);
         };
 
+        // Token para prevenir que listeners colgados afecten vista incorrecta
+        let viewToken = 0;
+
         const showView = (toDashboard) => {
             const showEl = toDashboard ? dashboardView : loginView;
             const hideEl = toDashboard ? loginView : dashboardView;
 
             if (!showEl || !hideEl) return;
 
-            // Asegurar que el elemento a mostrar sea visible inmediatamente
+            const token = ++viewToken;
+
+            // Mostrar el que toca
             showEl.classList.remove('hidden');
-            // Forzar reflow para asegurar que los cambios se apliquen
+            // Forzar reflow para que la transición aplique
             void showEl.offsetHeight;
             showEl.classList.remove('view-hidden');
             showEl.classList.add('view-visible');
 
+            // Preparar el que se oculta
+            hideEl.classList.remove('hidden'); // por si estaba hidden, permite transición
+            void hideEl.offsetHeight;
             hideEl.classList.remove('view-visible');
             hideEl.classList.add('view-hidden');
 
-            const onEnd = (e) => {
-                if (e.propertyName !== 'opacity') return;
+            // Función para ocultar (solo si no hubo cambio de vista en el medio)
+            const finalizeHide = () => {
+                // Si ya hubo otro cambio de vista, no hagas nada
+                if (token !== viewToken) return;
                 hideEl.classList.add('hidden');
-                hideEl.removeEventListener('transitionend', onEnd);
             };
-            hideEl.addEventListener('transitionend', onEnd);
+
+            // Fallback: si por cualquier razón no se dispara transitionend, igual ocultamos
+            // después de 320ms (máximo esperado de transición)
+            const fallback = setTimeout(finalizeHide, 320);
+
+            // Usar { once: true } para evitar que listener quede colgado
+            hideEl.addEventListener(
+                'transitionend',
+                (e) => {
+                    if (e.propertyName !== 'opacity') return;
+                    clearTimeout(fallback);
+                    finalizeHide();
+                },
+                { once: true }
+            );
         };
 
         const resetSessionUi = () => {
+            // Apagar spinner de login (por si quedó pegado)
+            setLoginLoading(false);
+            
             updateUserGreeting('Nombre');
             updateUserProfile('Nombre Apellido', 'Cargo', "https://via.placeholder.com/64x64?text=Foto");
             applyStatusValue('entrada', null);
@@ -895,6 +934,14 @@
             setButtonDisabled('salidaComer', true);
             setButtonDisabled('regresoComer', true);
             setButtonDisabled('salida', true);
+            
+            // CRÍTICO: Cerrar modal de ubicación si está abierto
+            const modal = document.getElementById('ubicacion-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+            
             showView(false);
         };
 
@@ -953,6 +1000,7 @@
                 } else {
                     signOut(auth);
                     console.warn(`[DEPURACIÓN] Sesión cerrada por dominio no autorizado: ${email}`);
+                    resetSessionUi();
                 }
             } else {
                 resetSessionUi();
@@ -988,8 +1036,14 @@
                 } catch (err) {
                     console.error('[DEPURACIÓN] Error login Firebase', err);
                     showToast('No se pudo iniciar sesión con Google', 'error');
-                } finally {
                     setLoginLoading(false);
+                    
+                    // CRÍTICO: Cerrar modal si está abierto en caso de error
+                    const modal = document.getElementById('ubicacion-modal');
+                    if (modal) {
+                        modal.classList.add('hidden');
+                        modal.classList.remove('flex');
+                    }
                 }
             });
         }
@@ -998,10 +1052,11 @@
             logoutBtn.addEventListener('click', async () => {
                 try {
                     await signOut(auth);
+                    // NO llamar resetSessionUi() aquí
+                    // onAuthStateChanged se encargará al detectar user=null
                 } catch (err) {
                     console.error('[DEPURACIÓN] Error al cerrar sesión', err);
                 }
-                resetSessionUi();
                 const ahora = new Date();
                 console.log(`[DEPURACIÓN] Acción: Cerrar sesión | Fecha/Hora: ${formatFechaHora(ahora)}`);
             });
