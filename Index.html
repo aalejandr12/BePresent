@@ -32,7 +32,11 @@
         }
         @layer components {
             .clock-digit {
-                @apply w-28 h-32 bg-white dark:bg-slate-800/50 rounded-2xl flex items-center justify-center border border-slate-200 dark:border-slate-700/50 shadow-sm backdrop-blur-sm transition-all duration-300;
+                @apply w-20 h-24 sm:w-24 sm:h-28 lg:w-28 lg:h-32
+                       bg-white dark:bg-slate-800/50 rounded-2xl
+                       flex items-center justify-center border border-slate-200
+                       dark:border-slate-700/50 shadow-sm backdrop-blur-sm
+                       transition-all duration-300;
             }
             .action-btn {
                 @apply flex flex-col items-center justify-center p-8 rounded-2xl border transition-all duration-500 relative overflow-hidden;
@@ -152,17 +156,64 @@
     to {opacity:1; transform: translate(-50%, 0) scale(1);} 
   }
   #toast.show { display:block; animation: toastIn 220ms ease-out; }
+
+  /* Si la pantalla es baja (zoom / devtools / laptops pequeñas), no centres vertical: deja que suba y permita scroll */
+  @media (max-height: 740px) {
+    .app-shell {
+      justify-content: flex-start !important;
+      padding-top: 2rem;
+      padding-bottom: 7rem; /* para que no choque con el logo fijo */
+    }
+  }
+
+  /* Evita "saltos" horizontales si algo se pasa 1px */
+  html, body {
+    overflow-x: hidden;
+  }
+
+  /* Logo decorativo en esquina inferior derecha con apariencia pálida */
+  .corner-logo {
+    position: fixed;
+    bottom: 1rem;
+    right: 1rem;
+    width: 180px;
+    height: auto;
+    opacity: 0.7;
+    transition: opacity 0.3s;
+    z-index: 50;
+    pointer-events: none;
+  }
+  .corner-logo:hover {
+    opacity: 1;
+  }
+
+  /* Responsive: logo más pequeño en pantallas bajas */
+  @media (max-height: 740px) {
+    .corner-logo {
+      width: 120px;
+      bottom: 0.5rem;
+      right: 0.5rem;
+    }
+  }
+
+  /* En móvil, hacer la imagen aún más pequeña y más pálida */
+  @media (max-width: 640px) {
+    .corner-logo {
+      width: 100px;
+      opacity: 0.5;
+    }
+  }
 </style>
 </head>
 <body class="bg-background-light dark:bg-background-dark text-slate-900 dark:text-white min-h-screen">
 
 <!-- CONTENEDOR PRINCIPAL CON RELATIVE -->
-<div class="relative min-h-screen flex flex-col items-center justify-center p-6">
+<div class="app-shell relative min-h-screen flex flex-col items-center justify-center p-6">
 
 <div id="view-login" class="w-full view-fade view-visible">
 <div class="w-full max-w-md mx-auto">
 <div class="flex flex-col items-center mb-10">
-<div id="secret-icon" class="size-16 bg-primary/10 border border-primary/20 rounded-2xl flex items-center justify-center mb-4 select-none">
+<div class="size-16 bg-primary/10 border border-primary/20 rounded-2xl flex items-center justify-center mb-4">
 <span class="material-symbols-outlined text-4xl text-primary">schedule</span>
 </div>
 <h2 class="text-xs font-bold uppercase tracking-[0.3em] text-primary/80 mb-1">BePresent</h2>
@@ -191,12 +242,14 @@
 </div>
 </div>
 
-<!-- LOGO PEGADO A LA DERECHA ABAJO CON ABSOLUTE -->
-<div class="absolute bottom-8 right-8">
-<img src="https://raw.githubusercontent.com/aalejandr12/BePresent/refs/heads/main/Hacemos%20tus%20envios%20faciles.png" alt="Aeropost" class="block w-60 h-auto object-contain"/>
-</div>
+<!-- Logo decorativo en esquina inferior derecha con apariencia pálida -->
+<img src="https://raw.githubusercontent.com/aalejandr12/BePresent/refs/heads/main/Hacemos%20tus%20envios%20faciles.png" 
+     alt="Aeropost" 
+     class="corner-logo" 
+     loading="lazy"
+     onerror="this.style.display='none'" />
 
-<div id="view-dashboard" class="hidden w-full view-fade view-hidden">
+<div id="view-dashboard" class="hidden w-full view-fade view-hidden pb-[calc(10rem+env(safe-area-inset-bottom))] md:pb-10">
 <div class="w-full max-w-4xl mx-auto flex items-center justify-center">
 <div class="w-full stagger">
 <div class="text-center mb-12">
@@ -209,24 +262,24 @@
             </h1>
 <p id="current-date" class="text-slate-500 dark:text-slate-400 font-medium text-lg">Fecha actual</p>
 </div>
-<div class="flex justify-center items-center gap-6 mb-16">
+<div class="flex flex-wrap justify-center items-center gap-4 sm:gap-6 mb-10 sm:mb-16 px-2">
 <div class="flex flex-col items-center gap-3">
 <div class="clock-digit">
-<span id="clock-hours" class="tabular-nums text-6xl font-black text-primary">00</span>
+<span id="clock-hours" class="tabular-nums text-5xl sm:text-6xl font-black text-primary">00</span>
 </div>
 <span class="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Horas</span>
 </div>
-<div class="flex items-center justify-center h-32 text-4xl font-black text-slate-400/40 animate-pulse">:</div>
+<div class="flex items-center justify-center h-24 sm:h-32 text-3xl sm:text-4xl font-black text-slate-400/40 animate-pulse">:</div>
 <div class="flex flex-col items-center gap-3">
 <div class="clock-digit">
-<span id="clock-minutes" class="tabular-nums text-6xl font-black text-primary">00</span>
+<span id="clock-minutes" class="tabular-nums text-5xl sm:text-6xl font-black text-primary">00</span>
 </div>
 <span class="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Minutos</span>
 </div>
-<div class="flex items-center justify-center h-32 text-4xl font-black text-slate-400/40 animate-pulse">:</div>
+<div class="flex items-center justify-center h-24 sm:h-32 text-3xl sm:text-4xl font-black text-slate-400/40 animate-pulse">:</div>
 <div class="flex flex-col items-center gap-3">
 <div class="clock-digit">
-<span id="clock-seconds" class="tabular-nums text-6xl font-black text-slate-400 dark:text-slate-500">00</span>
+<span id="clock-seconds" class="tabular-nums text-5xl sm:text-6xl font-black text-slate-400 dark:text-slate-500">00</span>
 </div>
 <span class="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Segundos</span>
 </div>
@@ -285,70 +338,38 @@
   </div>
 </div>
 
-<!-- MODAL SUDO LOGIN - Sistema de autenticación administrativa -->
-<div id="sudo-modal" class="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-sm p-6 opacity-0 pointer-events-none transition-opacity duration-300">
-  <div class="w-full max-w-md rounded-2xl bg-slate-900 p-8 ring-1 ring-white/10 shadow-2xl">
-    <div class="mb-6">
-      <div class="flex items-center justify-between mb-2">
-        <h2 class="text-2xl font-bold text-white">Acceso Administrativo</h2>
-        <button id="sudo-close" type="button" class="size-8 rounded-lg hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-colors">
-          <span class="material-symbols-outlined text-xl">close</span>
-        </button>
+<!-- Modal de selección de ubicación -->
+<div id="ubicacion-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+  <div class="glass-card rounded-3xl p-8 max-w-md w-full animate-in fade-in zoom-in">
+    <div class="text-center mb-8">
+      <div class="size-16 bg-primary/10 border border-primary/20 rounded-2xl flex items-center justify-center mx-auto mb-4">
+        <span class="material-symbols-outlined text-4xl text-primary">location_on</span>
       </div>
-      <p class="text-sm text-slate-400">Ingresa tus credenciales de administrador</p>
+      <h2 class="text-2xl font-bold text-white mb-2">¿Dónde trabajas hoy?</h2>
+      <p class="text-slate-400 text-sm">Selecciona tu ubicación para comenzar el día</p>
     </div>
-    <form id="sudo-form" class="space-y-4">
-      <div>
-        <label class="text-sm font-medium text-slate-300 mb-2 block">Usuario</label>
-        <input id="sudo-user" type="text" autocomplete="username" 
-          class="w-full rounded-lg bg-slate-800 text-white placeholder-slate-500 px-4 py-3 outline-none ring-1 ring-slate-700 focus:ring-2 focus:ring-primary transition-all" 
-          placeholder="Ingresa tu usuario">
-      </div>
-      <div>
-        <label class="text-sm font-medium text-slate-300 mb-2 block">Contraseña</label>
-        <input id="sudo-password" type="password" autocomplete="current-password" 
-          class="w-full rounded-lg bg-slate-800 text-white placeholder-slate-500 px-4 py-3 outline-none ring-1 ring-slate-700 focus:ring-2 focus:ring-primary transition-all" 
-          placeholder="Ingresa tu contraseña">
-      </div>
-      <button id="sudo-login-btn" type="submit" class="w-full bg-primary hover:bg-primary/90 text-white font-bold py-3 rounded-lg transition-all duration-300 shadow-lg shadow-primary/25 hover:shadow-primary/40 flex items-center justify-center gap-2">
-        <span id="sudo-login-text">Iniciar Sesión</span>
-        <span id="sudo-spinner" class="hidden size-5 rounded-full border-2 border-white/30 border-t-white animate-spin"></span>
+    
+    <div class="space-y-3 mb-6">
+      <button id="btn-oficina-central" type="button" class="w-full flex items-center gap-3 p-4 rounded-xl border-2 border-slate-700/50 bg-slate-800/30 text-white hover:border-primary hover:bg-primary/10 transition-all duration-300 group">
+        <span class="material-symbols-outlined text-2xl text-primary group-hover:scale-110 transition-transform">business</span>
+        <div class="flex-1 text-left">
+          <p class="font-bold">Oficina Central</p>
+          <p class="text-xs text-slate-400">Trabajando en nuestras instalaciones</p>
+        </div>
+        <span class="material-symbols-outlined text-xl text-slate-500 group-hover:text-primary group-hover:scale-110 transition-all">arrow_forward</span>
       </button>
-    </form>
-  </div>
-</div>
-
-<!-- MODAL EXPORTAR CSV - Sistema de exportación de marcaciones -->
-<div id="export-modal" class="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-sm p-6 opacity-0 pointer-events-none transition-opacity duration-300">
-  <div class="w-full max-w-md rounded-2xl bg-slate-900 p-8 ring-1 ring-white/10 shadow-2xl">
-    <div class="mb-6">
-      <div class="flex items-center justify-between mb-2">
-        <h2 class="text-2xl font-bold text-white">Exportar Marcaciones</h2>
-        <button id="export-close" type="button" class="size-8 rounded-lg hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-colors">
-          <span class="material-symbols-outlined text-xl">close</span>
-        </button>
-      </div>
-      <p class="text-sm text-slate-400">Selecciona el rango de fechas para exportar</p>
-    </div>
-    <div class="space-y-4">
-      <div>
-        <label class="text-sm font-medium text-slate-300 mb-2 block">Fecha Inicio</label>
-        <input id="fecha-inicio" type="date" 
-          class="w-full rounded-lg bg-slate-800 text-white px-4 py-3 outline-none ring-1 ring-slate-700 focus:ring-2 focus:ring-primary transition-all">
-      </div>
-      <div>
-        <label class="text-sm font-medium text-slate-300 mb-2 block">Fecha Fin</label>
-        <input id="fecha-fin" type="date" 
-          class="w-full rounded-lg bg-slate-800 text-white px-4 py-3 outline-none ring-1 ring-slate-700 focus:ring-2 focus:ring-primary transition-all">
-      </div>
-      <button id="export-csv-btn" type="button" class="w-full bg-primary hover:bg-primary/90 text-white font-bold py-3 rounded-lg transition-all duration-300 shadow-lg shadow-primary/25 hover:shadow-primary/40 flex items-center justify-center gap-2">
-        <span id="export-text">Descargar CSV</span>
-        <span id="export-spinner" class="hidden size-5 rounded-full border-2 border-white/30 border-t-white animate-spin"></span>
-      </button>
-      <button id="sudo-logout-btn" type="button" class="w-full bg-slate-800 hover:bg-slate-700 text-white font-medium py-3 rounded-lg transition-all duration-300">
-        Cerrar Sesión Admin
+      
+      <button id="btn-home-office" type="button" class="w-full flex items-center gap-3 p-4 rounded-xl border-2 border-slate-700/50 bg-slate-800/30 text-white hover:border-primary hover:bg-primary/10 transition-all duration-300 group">
+        <span class="material-symbols-outlined text-2xl text-primary group-hover:scale-110 transition-transform">home</span>
+        <div class="flex-1 text-left">
+          <p class="font-bold">Home Office</p>
+          <p class="text-xs text-slate-400">Trabajando desde casa</p>
+        </div>
+        <span class="material-symbols-outlined text-xl text-slate-500 group-hover:text-primary group-hover:scale-110 transition-all">arrow_forward</span>
       </button>
     </div>
+    
+    <p class="text-xs text-center text-slate-500">Esta ubicación se aplicará a todas tus marcaciones del día</p>
   </div>
 </div>
 
@@ -646,7 +667,7 @@
                 setButtonDisabled('salidaComer', true);
                 setButtonDisabled('regresoComer', true);
                 setButtonDisabled('salida', true);
-                showToast('No hay registro para hoy; puedes marcar Entrada', 'info', 3000);
+                showToast('No se ha registrado actividad hoy. Por favor, marca tu entrada', 'info', 3000);
                 return;
             }
 
@@ -701,6 +722,104 @@
         // Exponer para que Apps Script llame después de cargar el dashboard
         window.applySheetData = applySheetData;
 
+        /**
+         * Muestra modal de selección de ubicación.
+         * Se ejecuta cuando no hay Entrada registrada del día actual.
+         */
+        const showUbicacionModal = (email, onComplete) => {
+            const modal = document.getElementById('ubicacion-modal');
+            const btnOficina = document.getElementById('btn-oficina-central');
+            const btnHome = document.getElementById('btn-home-office');
+            
+            if (!modal) {
+                console.error('Modal de ubicación no encontrado');
+                if (onComplete) onComplete();
+                return;
+            }
+            
+            // Mostrar modal
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            
+            // Mostrar dashboard detrás del modal (animación)
+            switchToDashboard();
+            
+            // Handler para Oficina Central
+            const handleOficina = async () => {
+                btnOficina.disabled = true;
+                btnHome.disabled = true;
+                
+                if (typeof google !== 'undefined' && google.script) {
+                    google.script.run
+                        .withSuccessHandler((result) => {
+                            modal.classList.add('hidden');
+                            modal.classList.remove('flex');
+                            
+                            if (result.success) {
+                                showToast('Ubicación guardada: Oficina Central', 'check_circle', 2000);
+                                // Cargar datos con ubicación ya establecida
+                                const wrap = dashboardView?.querySelector('.stagger');
+                                wrap?.classList.add('ready');
+                                if (onComplete) onComplete();
+                            } else {
+                                showToast('Error al guardar ubicación', 'error', 3000);
+                                btnOficina.disabled = false;
+                                btnHome.disabled = false;
+                            }
+                        })
+                        .withFailureHandler((err) => {
+                            console.error('Error al guardar ubicación:', err);
+                            showToast('Error al guardar ubicación', 'error', 3000);
+                            btnOficina.disabled = false;
+                            btnHome.disabled = false;
+                        })
+                        .guardarUbicacionUsuario(email, 'Oficina Central');
+                }
+            };
+            
+            // Handler para Home Office
+            const handleHome = async () => {
+                btnOficina.disabled = true;
+                btnHome.disabled = true;
+                
+                if (typeof google !== 'undefined' && google.script) {
+                    google.script.run
+                        .withSuccessHandler((result) => {
+                            modal.classList.add('hidden');
+                            modal.classList.remove('flex');
+                            
+                            if (result.success) {
+                                showToast('Ubicación guardada: Home Office', 'check_circle', 2000);
+                                // Cargar datos con ubicación ya establecida
+                                const wrap = dashboardView?.querySelector('.stagger');
+                                wrap?.classList.add('ready');
+                                if (onComplete) onComplete();
+                            } else {
+                                showToast('Error al guardar ubicación', 'error', 3000);
+                                btnOficina.disabled = false;
+                                btnHome.disabled = false;
+                            }
+                        })
+                        .withFailureHandler((err) => {
+                            console.error('Error al guardar ubicación:', err);
+                            showToast('Error al guardar ubicación', 'error', 3000);
+                            btnOficina.disabled = false;
+                            btnHome.disabled = false;
+                        })
+                        .guardarUbicacionUsuario(email, 'Home Office');
+                }
+            };
+            
+            // Agregar listeners (remover antiguos si existen)
+            const newBtnOficina = btnOficina.cloneNode(true);
+            const newBtnHome = btnHome.cloneNode(true);
+            btnOficina.parentNode.replaceChild(newBtnOficina, btnOficina);
+            btnHome.parentNode.replaceChild(newBtnHome, btnHome);
+            
+            newBtnOficina.addEventListener('click', handleOficina);
+            newBtnHome.addEventListener('click', handleHome);
+        };
+
         // Función que Apps Script llamará para obtener marcaciones del usuario
         // Debe implementarse en Codigo.gs: obtenerMarcacionesHoy(email)
         const loadSheetDataFromAppsScript = (email, onComplete) => {
@@ -717,8 +836,13 @@
 
             google.script.run
                 .withSuccessHandler((data) => {
-                    applySheetData(data);
-                    if (onComplete) onComplete();
+                    // Si requiere ubicación, mostrar modal en lugar de dashboard
+                    if (data && data.requiereUbicacion) {
+                        showUbicacionModal(email, onComplete);
+                    } else {
+                        applySheetData(data);
+                        if (onComplete) onComplete();
+                    }
                 })
                 .withFailureHandler((err) => {
                     console.error('[APPS SCRIPT] Error al obtener marcaciones:', err);
@@ -982,8 +1106,9 @@
             if (icon) icon.textContent = 'check_circle';
             btn.classList.add('border-emerald-500/60', 'text-emerald-500');
             
-            // Toast de confirmación
-            showToast(`${accion} registrada correctamente`, 'check_circle', 3000);
+            // Toast de confirmación con mensaje personalizado del backend o genérico
+            const mensajeToast = response.mensajePersonalizado || `${accion} registrada correctamente`;
+            showToast(mensajeToast, 'check_circle', 3000);
             
             // Actualizar estado de la UI (deshabilitar botón actual, habilitar siguiente)
             setTimeout(() => {
@@ -1066,227 +1191,6 @@
         updateClock();
         startPreciseClock();
         attachMarcacionHandlers();
-
-        // ====================================================================
-        // BOTÓN SECRETO - TRIPLE CLICK EN ICONO
-        // ====================================================================
-        const secretIcon = document.getElementById('secret-icon');
-        const sudoModal = document.getElementById('sudo-modal');
-        const sudoCloseBtn = document.getElementById('sudo-close');
-        const sudoLoginBtn = document.getElementById('sudo-login-btn');
-        const sudoUserInput = document.getElementById('sudo-user');
-        const sudoPasswordInput = document.getElementById('sudo-password');
-        
-        const exportModal = document.getElementById('export-modal');
-        const exportCloseBtn = document.getElementById('export-close');
-        const exportCsvBtn = document.getElementById('export-csv-btn');
-        const fechaInicio = document.getElementById('fecha-inicio');
-        const fechaFin = document.getElementById('fecha-fin');
-        const sudoLogoutBtn = document.getElementById('sudo-logout-btn');
-        
-        let clickCount = 0;
-        let clickTimer = null;
-        let sudoAuthenticated = false;
-
-        const openSudoModal = () => {
-            sudoModal?.classList.add('flex');
-            sudoModal?.classList.remove('opacity-0', 'pointer-events-none');
-            sudoModal?.classList.add('opacity-100');
-            setTimeout(() => sudoUserInput?.focus(), 100);
-        };
-
-        const closeSudoModal = () => {
-            sudoModal?.classList.remove('opacity-100');
-            sudoModal?.classList.add('opacity-0', 'pointer-events-none');
-            setTimeout(() => {
-                sudoModal?.classList.remove('flex');
-                sudoUserInput.value = '';
-                sudoPasswordInput.value = '';
-            }, 300);
-        };
-
-        const openExportModal = () => {
-            exportModal?.classList.add('flex');
-            exportModal?.classList.remove('opacity-0', 'pointer-events-none');
-            exportModal?.classList.add('opacity-100');
-            // Establecer fecha de hoy por defecto
-            const today = new Date().toISOString().split('T')[0];
-            if (fechaInicio) fechaInicio.value = today;
-            if (fechaFin) fechaFin.value = today;
-        };
-
-        const closeExportModal = () => {
-            exportModal?.classList.remove('opacity-100');
-            exportModal?.classList.add('opacity-0', 'pointer-events-none');
-            setTimeout(() => exportModal?.classList.remove('flex'), 300);
-        };
-
-        const setSudoLoading = (loading) => {
-            sudoLoginBtn?.toggleAttribute('disabled', loading);
-            document.getElementById('sudo-login-text').textContent = loading ? 'Verificando...' : 'Iniciar Sesión';
-            document.getElementById('sudo-spinner')?.classList.toggle('hidden', !loading);
-        };
-
-        const setExportLoading = (loading) => {
-            exportCsvBtn?.toggleAttribute('disabled', loading);
-            document.getElementById('export-text').textContent = loading ? 'Generando...' : 'Descargar CSV';
-            document.getElementById('export-spinner')?.classList.toggle('hidden', !loading);
-        };
-
-        // Triple click para abrir modal sudo
-        if (secretIcon) {
-            secretIcon.addEventListener('click', function() {
-                clickCount++;
-                
-                if (clickCount === 1) {
-                    clickTimer = setTimeout(() => {
-                        clickCount = 0;
-                    }, 1000);
-                } else if (clickCount === 3) {
-                    clearTimeout(clickTimer);
-                    clickCount = 0;
-                    
-                    console.log('[SECRET] Triple click detectado');
-                    
-                    if (sudoAuthenticated) {
-                        openExportModal();
-                    } else {
-                        openSudoModal();
-                    }
-                }
-            });
-        }
-
-        // Cerrar modales
-        sudoCloseBtn?.addEventListener('click', closeSudoModal);
-        exportCloseBtn?.addEventListener('click', closeExportModal);
-
-        // Cerrar al hacer click fuera del modal (en el fondo)
-        sudoModal?.addEventListener('click', (e) => {
-            if (e.target === sudoModal) closeSudoModal();
-        });
-        exportModal?.addEventListener('click', (e) => {
-            if (e.target === exportModal) closeExportModal();
-        });
-
-        // Login sudo - manejar submit del formulario
-        const sudoForm = document.getElementById('sudo-form');
-        sudoForm?.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const username = sudoUserInput?.value.trim();
-            const password = sudoPasswordInput?.value;
-
-            if (!username || !password) {
-                showToast('Ingresa usuario y contraseña', 'warning', 2500);
-                return;
-            }
-
-            setSudoLoading(true);
-
-            try {
-                if (typeof google === 'undefined' || !google.script) {
-                    showToast('Modo standalone - acceso permitido (dev)', 'info');
-                    sudoAuthenticated = true;
-                    closeSudoModal();
-                    openExportModal();
-                    setSudoLoading(false);
-                    return;
-                }
-
-                google.script.run
-                    .withSuccessHandler((result) => {
-                        setSudoLoading(false);
-                        if (result.success) {
-                            sudoAuthenticated = true;
-                            showToast('✅ Acceso administrativo concedido', 'check_circle', 2500);
-                            closeSudoModal();
-                            openExportModal();
-                        } else {
-                            showToast('❌ Credenciales incorrectas', 'error', 3000);
-                        }
-                    })
-                    .withFailureHandler((error) => {
-                        setSudoLoading(false);
-                        showToast('Error al verificar credenciales', 'error', 3000);
-                        console.error('[SUDO]', error);
-                    })
-                    .verificarCredencialesSudo(username, password);
-            } catch (err) {
-                setSudoLoading(false);
-                showToast('Error al verificar credenciales', 'error', 3000);
-                console.error('[SUDO]', err);
-            }
-        });
-
-        // Enter key en campos sudo
-        sudoPasswordInput?.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') sudoLoginBtn?.click();
-        });
-
-        // Exportar CSV
-        exportCsvBtn?.addEventListener('click', async () => {
-            const inicio = fechaInicio?.value;
-            const fin = fechaFin?.value;
-
-            if (!inicio || !fin) {
-                showToast('Selecciona ambas fechas', 'warning', 2500);
-                return;
-            }
-
-            if (new Date(inicio) > new Date(fin)) {
-                showToast('La fecha de inicio debe ser menor o igual a la fecha fin', 'warning', 3000);
-                return;
-            }
-
-            setExportLoading(true);
-
-            try {
-                if (typeof google === 'undefined' || !google.script) {
-                    showToast('Modo standalone - no disponible', 'info');
-                    setExportLoading(false);
-                    return;
-                }
-
-                google.script.run
-                    .withSuccessHandler((csvData) => {
-                        setExportLoading(false);
-                        if (csvData && csvData.content) {
-                            // Crear blob y descargar
-                            const blob = new Blob([csvData.content], { type: 'text/csv;charset=utf-8;' });
-                            const link = document.createElement('a');
-                            const url = URL.createObjectURL(blob);
-                            
-                            link.setAttribute('href', url);
-                            link.setAttribute('download', csvData.filename || `marcaciones_${inicio}_${fin}.csv`);
-                            link.style.visibility = 'hidden';
-                            document.body.appendChild(link);
-                            link.click();
-                            document.body.removeChild(link);
-                            
-                            showToast(`✅ CSV descargado: ${csvData.registros} registros`, 'download', 3000);
-                        } else {
-                            showToast('No se encontraron registros en ese rango de fechas', 'info', 3000);
-                        }
-                    })
-                    .withFailureHandler((error) => {
-                        setExportLoading(false);
-                        showToast('Error al generar CSV', 'error', 3000);
-                        console.error('[EXPORT]', error);
-                    })
-                    .exportarMarcacionesCSV(inicio, fin);
-            } catch (err) {
-                setExportLoading(false);
-                showToast('Error al generar CSV', 'error', 3000);
-                console.error('[EXPORT]', err);
-            }
-        });
-
-        // Cerrar sesión admin
-        sudoLogoutBtn?.addEventListener('click', () => {
-            sudoAuthenticated = false;
-            closeExportModal();
-            showToast('Sesión administrativa cerrada', 'logout', 2000);
-        });
     })();
 </script>
 

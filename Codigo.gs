@@ -335,6 +335,54 @@ function updateLogEvent(ss, logId, result) {
 // ================================================================
 
 /**
+ * Obtiene una frase aleatoria de la hoja "Frase" según la condición.
+ * Usado para mensajes personalizados en el frontend.
+ * 
+ * @param {string} condicion - "Inicio", "Break" o "Fin"
+ * @returns {string} - Frase aleatoria o null si no hay frases
+ */
+function obtenerFraseAleatoria(condicion) {
+  try {
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const fraseSheet = ss.getSheetByName('Frase');
+    
+    if (!fraseSheet) {
+      Logger.log('[FRASE] Hoja "Frase" no encontrada');
+      return null;
+    }
+    
+    const data = fraseSheet.getDataRange().getValues();
+    const frasesFiltradas = [];
+    
+    // Filtrar frases por condición (ignorar fila de encabezado)
+    for (let i = 1; i < data.length; i++) {
+      const condicionFila = data[i][0]; // Columna A
+      const frase = data[i][1];         // Columna B
+      
+      if (condicionFila === condicion && frase) {
+        frasesFiltradas.push(frase);
+      }
+    }
+    
+    if (frasesFiltradas.length === 0) {
+      Logger.log(`[FRASE] No se encontraron frases para condición: ${condicion}`);
+      return null;
+    }
+    
+    // Seleccionar frase aleatoria
+    const indiceAleatorio = Math.floor(Math.random() * frasesFiltradas.length);
+    const fraseSeleccionada = frasesFiltradas[indiceAleatorio];
+    
+    Logger.log(`[FRASE] Condición: ${condicion} | Frases disponibles: ${frasesFiltradas.length} | Seleccionada: "${fraseSeleccionada}"`);
+    return fraseSeleccionada;
+    
+  } catch (error) {
+    Logger.log('[FRASE ERROR] ' + error.toString());
+    return null;
+  }
+}
+
+/**
  * Procesa la marcación en hojas Marcacion y Usuarios (función interna).
  * Esta es la transacción compensable: si falla, queda registrada en Log para reintento.
  * 
@@ -366,9 +414,25 @@ function procesaMarcacionInternal(ss, data, logId) {
     // Pasar ss y timestamp para validar que no haya eventos más recientes
     updateUserStatus(usuariosSheet, data.email, data.accion, ss, data.timestamp);
     
+    // TRANSACCIÓN 3: Obtener frase personalizada según acción
+    // Mapear acción a condición de frase
+    const mapaCondiciones = {
+      'Entrada': 'Inicio',
+      'Salida a Comer': 'Break',
+      'Salida': 'Fin'
+      // 'Regreso de Comer' no tiene frase personalizada
+    };
+    
+    // Obtener frase personalizada si corresponde
+    let mensajePersonalizado = null;
+    if (mapaCondiciones[data.accion]) {
+      mensajePersonalizado = obtenerFraseAleatoria(mapaCondiciones[data.accion]);
+    }
+    
     return {
       success: true,
       message: 'Marcación registrada correctamente',
+      mensajePersonalizado: mensajePersonalizado, // ← Mensaje personalizado para el frontend
       marcacionRow: writeMarcacionResult.row,
       debugLogs: writeMarcacionResult.logs
     };
@@ -570,11 +634,14 @@ function updateUserStatus(sheet, email, accion, ss, timestamp) {
         const newState = ACTION_TO_STATE[accion];
         sheet.getRange(rowIndex, 3).setValue(newState);
         
-        // Actualizar ubicación (columna D)
-        sheet.getRange(rowIndex, 4).setValue(CONFIG.DEFAULT_LOCATION);
+        // Actualizar ubicación: leer de la celda actual (no sobrescribir)
+        // Si ya tiene ubicación, mantenerla; si no, usar default
+        const ubicacionActual = data[i][3]; // Columna D (0-indexed = 3)
+        const ubicacionFinal = ubicacionActual || CONFIG.DEFAULT_LOCATION;
+        sheet.getRange(rowIndex, 4).setValue(ubicacionFinal);
         
         Logger.log('✅ Estado de usuario actualizado - Email: ' + email + ', Nuevo estado: ' + newState + 
-                  ' (Timestamp: ' + new Date(timestamp).toISOString() + ')');
+                  ', Ubicación: ' + ubicacionFinal + ' (Timestamp: ' + new Date(timestamp).toISOString() + ')');
         break;
       }
     }
@@ -610,6 +677,61 @@ function findUserByEmail(sheet, email) {
   }
   
   return null;
+}
+
+/**
+ * Guarda la ubicación del usuario en la hoja Usuarios.
+ * Se ejecuta cuando el usuario selecciona "Oficina Central" o "Home Office" al iniciar sesión.
+ * 
+ * @param {String} email - Correo del usuario
+ * @param {String} ubicacion - "Oficina Central" o "Home Office"
+ * @returns {Object} {success, message}
+ * 
+ * Columnas Usuarios:
+ * A: Código | B: Nombre | C: Estado | D: Ubicación | E: Correo
+ */
+function guardarUbicacionUsuario(email, ubicacion) {
+  try {
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const usuariosSheet = ss.getSheetByName(SHEET_NAMES.USUARIOS);
+    
+    if (!usuariosSheet) {
+      return { success: false, message: 'Hoja Usuarios no encontrada' };
+    }
+    
+    // Validar ubicación
+    const ubicacionesValidas = ['Oficina Central', 'Home Office'];
+    if (!ubicacionesValidas.includes(ubicacion)) {
+      Logger.log('⚠️ Ubicación no válida: ' + ubicacion);
+      return { success: false, message: 'Ubicación no válida' };
+    }
+    
+    const data = usuariosSheet.getDataRange().getValues();
+    
+    // Buscar usuario por correo (columna E, 0-indexed = 4)
+    for (let i = 1; i < data.length; i++) {
+      if (data[i][4] === email) {
+        const rowIndex = i + 1;
+        
+        // Actualizar ubicación (columna D, 1-indexed = 4)
+        usuariosSheet.getRange(rowIndex, 4).setValue(ubicacion);
+        
+        Logger.log('✅ Ubicación guardada - Email: ' + email + ', Ubicación: ' + ubicacion);
+        return { 
+          success: true, 
+          message: 'Ubicación guardada: ' + ubicacion 
+        };
+      }
+    }
+    
+    // Usuario no encontrado
+    Logger.log('❌ Usuario no encontrado para guardar ubicación: ' + email);
+    return { success: false, message: 'Usuario no encontrado' };
+    
+  } catch (error) {
+    Logger.log('❌ ERROR en guardarUbicacionUsuario: ' + error.toString());
+    return { success: false, message: 'Error al guardar ubicación: ' + error.toString() };
+  }
 }
 
 /**
@@ -1350,7 +1472,8 @@ function obtenerMarcacionesHoy(email) {
             entrada: entrada,
             salidaComer: salidaComer,
             regresoComer: regresoComer,
-            salida: salida
+            salida: salida,
+            requiereUbicacion: false // Ya tiene Entrada
           };
         } else {
           Logger.log('⚠️  Email coincide pero fecha NO coincide (esperado: ' + fechaHoyStr + ', encontrado: ' + fechaFila + ')');
@@ -1359,7 +1482,14 @@ function obtenerMarcacionesHoy(email) {
     }
     
     Logger.log('⚠️  No se encontró registro para: ' + emailLower + ' en la fecha ' + fechaHoyStr);
-    return null; // No hay registro para este usuario y fecha
+    // No hay registro del día: Mostrar modal de ubicación
+    return {
+      entrada: null,
+      salidaComer: null,
+      regresoComer: null,
+      salida: null,
+      requiereUbicacion: true // Mostrar modal de ubicación
+    };
   } catch (error) {
     Logger.log('❌ ERROR en obtenerMarcacionesHoy: ' + error.toString());
     throw new Error('Error al obtener marcaciones: ' + error.message);
