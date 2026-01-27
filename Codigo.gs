@@ -752,6 +752,75 @@ function guardarUbicacionUsuario(email, ubicacion) {
 }
 
 /**
+ * TEMPORAL HR: Marca entrada automáticamente cuando usuario selecciona "Oficina Central".
+ * Esta función simula el flujo normal de marcación pero ejecutado automáticamente.
+ * 
+ * @param {String} email - Correo del usuario
+ * @param {String} ubicacion - "Oficina Central" (debe coincidir exactamente)
+ * @returns {Object} {success, message, debugLogs}
+ * 
+ * Flujo:
+ * 1. Validar que ubicación sea "Oficina Central"
+ * 2. Construir objeto data como lo hace el frontend
+ * 3. Llamar a procesarMarcacion() con acción "Entrada"
+ * 4. Retornar resultado
+ */
+function marcarEntradaAutomatica(email, ubicacion) {
+  try {
+    // VALIDACIÓN: Solo para Oficina Central
+    if (ubicacion !== 'Oficina Central') {
+      Logger.log('⚠️ marcarEntradaAutomatica solo funciona con "Oficina Central", recibido: ' + ubicacion);
+      return {
+        success: false,
+        message: 'Esta función solo es para Oficina Central',
+        debugLogs: ['ERROR: Ubicación inválida para marcación automática: ' + ubicacion]
+      };
+    }
+    
+    // Generar timestamp actual
+    const ahora = new Date();
+    const dia = String(ahora.getDate()).padStart(2, '0');
+    const mes = String(ahora.getMonth() + 1).padStart(2, '0');
+    const anio = ahora.getFullYear();
+    const horas = String(ahora.getHours()).padStart(2, '0');
+    const minutos = String(ahora.getMinutes()).padStart(2, '0');
+    const segundos = String(ahora.getSeconds()).padStart(2, '0');
+    const horaFormateada = dia + '/' + mes + '/' + anio + ' ' + horas + ':' + minutos + ':' + segundos;
+    
+    // Construir objeto data (mismo formato que frontend)
+    const data = {
+      email: email,
+      accion: 'Entrada',
+      timestamp: ahora.toISOString(),
+      horaFormateada: horaFormateada
+    };
+    
+    Logger.log('📝 TEMPORAL HR: Marcación automática de Entrada para ' + email);
+    Logger.log('   Ubicación: ' + ubicacion);
+    Logger.log('   Hora: ' + horaFormateada);
+    
+    // Ejecutar flujo normal de marcación
+    const resultado = procesarMarcacion(data);
+    
+    if (resultado.success) {
+      Logger.log('✅ TEMPORAL HR: Entrada marcada automáticamente para ' + email);
+    } else {
+      Logger.log('❌ TEMPORAL HR: Error al marcar entrada automática: ' + resultado.message);
+    }
+    
+    return resultado;
+    
+  } catch (error) {
+    Logger.log('❌ ERROR en marcarEntradaAutomatica: ' + error.toString());
+    return {
+      success: false,
+      message: 'Error al marcar entrada automática: ' + error.toString(),
+      debugLogs: ['ERROR CRÍTICO en marcarEntradaAutomatica: ' + error.toString()]
+    };
+  }
+}
+
+/**
  * Extrae solo la fecha (dd/mm/yyyy) de un string de fecha/hora.
  * 
  * @param {String} dateTimeString - String con formato "dd/mm/yyyy HH:MM:SS"
@@ -1479,17 +1548,23 @@ function obtenerMarcacionesHoy(email) {
           const regresoComer = extraerHora(row[REGRESO_COMER_IDX]);
           const salida = extraerHora(row[SALIDA_IDX]);
           
+          // TEMPORAL HR: Obtener ubicación de columna C (índice 2)
+          const UBICACION_IDX = 2; // Columna C
+          const ubicacion = row[UBICACION_IDX] || CONFIG.DEFAULT_LOCATION;
+          
           Logger.log('📊 Datos extraídos:');
           Logger.log('  Entrada: ' + entrada);
           Logger.log('  Salida Comer: ' + salidaComer);
           Logger.log('  Regreso Comer: ' + regresoComer);
           Logger.log('  Salida: ' + salida);
+          Logger.log('  Ubicación: ' + ubicacion); // TEMPORAL HR
           
           return {
             entrada: entrada,
             salidaComer: salidaComer,
             regresoComer: regresoComer,
             salida: salida,
+            ubicacion: ubicacion, // TEMPORAL HR: Incluir ubicación para lógica condicional en frontend
             requiereUbicacion: false // Ya tiene Entrada
           };
         } else {

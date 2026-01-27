@@ -818,3 +818,326 @@ generarAnalisisIntegridad(marcaciones)  // Validaciones de datos
 ---
 
 **Nota**: Este documento debe actualizarse con cada cambio significativo en la arquitectura o funcionalidad del sistema. Ver [CHANGELOG.md](CHANGELOG.md) para historial detallado de cambios.
+
+---
+
+## ⚠️ CAMBIOS TEMPORALES - Oficina Central (v1.3.2)
+
+> [!WARNING]
+> **IMPORTANTE**: Esta sección documenta cambios **TEMPORALES** implementados el 20/01/2026 por solicitud de HR.
+> Es probable que se reviertan en pocos días. Todo el código relacionado está marcado con `// TEMPORAL HR`.
+
+### Resumen de Cambios
+
+**HR solicitó dos cambios temporales para usuarios de Oficina Central**:
+
+1. **Entrada Automática**: Al seleccionar "Oficina Central", marcar entrada automáticamente
+2. **Salida Deshabilitada**: Después de "Regreso de Comer", NO habilitar botón de Salida
+
+### Flujo Modificado para Oficina Central
+
+#### Diagrama de Flujo
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│                    USUARIO DE OFICINA CENTRAL                │
+└──────────────────────────────────────────────────────────────┘
+                            │
+                            ↓
+            1. Usuario hace login (Firebase Auth)
+                            │
+                            ↓
+            2. Modal de ubicación se muestra
+                            │
+                            ↓
+     3. Selecciona "📍 Oficina Central"
+                            │
+                            ↓
+┌───────────────────────────────────────────────────────────────┐
+│  TEMPORAL HR: marcarEntradaAutomatica(email, "Oficina Central")
+│  • Valida ubicación = "Oficina Central"                       │
+│  • Genera timestamp actual                                    │
+│  • Construye objeto data {email, accion: "Entrada", ...}      │
+│  • Ejecuta procesarMarcacion(data)                            │
+│  • Retorna resultado al frontend                               │
+└───────────────────────────────────────────────────────────────┘
+                            │
+                            ↓
+           4. Modal se cierra automáticamente
+                            │
+                            ↓
+      5. Botón "Entrada" muestra hora y está deshabilitado
+      6. Botón "Salida a Comer" está habilitado
+                            │
+                            ↓
+           7. Usuario marca "Salida a Comer" (normal)
+                            │
+                            ↓
+           8. Usuario marca "Regreso de Comer" (normal)
+                            │
+                            ↓
+┌───────────────────────────────────────────────────────────────┐
+│  TEMPORAL HR: applySheetData() verifica ubicación             │
+│  • Lee data.ubicacion de backend                              │
+│  • if (data.ubicacion === 'Oficina Central')                  │
+│      → setButtonDisabled('salida', true)                      │
+│      → showToast("Usuarios de Oficina Central no marcan...")  │
+│  • else                                                        │
+│      → setButtonDisabled('salida', false)  [normal]           │
+└───────────────────────────────────────────────────────────────┘
+                            │
+                            ↓
+      9. Botón "Salida" permanece DESHABILITADO ❌
+     10. Usuario NO puede marcar salida
+```
+
+#### Comparación de Flujos
+
+| Paso | Oficina Central (TEMPORAL) | Home Office (NORMAL) |
+|------|---------------------------|----------------------|
+| 1 | Login | Login |
+| 2 | Seleccionar ubicación → **ENTRADA AUTOMÁTICA** | Seleccionar ubicación |
+| 3 | ❌ No hay botón entrada (ya marcado) | Marcar Entrada manual |
+| 4 | Salida a Comer | Salida a Comer |
+| 5 | Regreso de Comer | Regreso de Comer |
+| 6 | **SALIDA DESHABILITADA ❌** | Marcar Salida ✅ |
+
+### Funciones Temporales
+
+#### 1. marcarEntradaAutomatica(email, ubicacion)
+
+**Ubicación**: `Codigo.gs` líneas ~754-827
+
+**Propósito**: Marca entrada automáticamente cuando usuario selecciona "Oficina Central"
+
+**Firma**:
+```javascript
+function marcarEntradaAutomatica(email, ubicacion) {
+  // Validación
+  if (ubicacion !== 'Oficina Central') {
+    return {success: false, message: 'Solo para Oficina Central'};
+  }
+  
+  // Generar timestamp y datos
+  const ahora = new Date();
+  const horaFormateada = formatearFecha(ahora);
+  const data = {
+    email: email,
+    accion: 'Entrada',
+    timestamp: ahora.toISOString(),
+    horaFormateada: horaFormateada
+  };
+  
+  // Ejecutar flujo completo de marcación
+  return procesarMarcacion(data);
+}
+```
+
+**Flujo Interno**:
+1. Validar que `ubicacion === 'Oficina Central'`
+2. Generar timestamp actual automáticamente
+3. Construir objeto `data` con formato idéntico al frontend
+4. Llamar a `procesarMarcacion(data)` (función existente)
+5. Retornar resultado `{success, message, debugLogs}`
+
+**Event Sourcing**:
+- Genera evento en hoja `Log` con acción "Entrada"
+- Ejecuta `createLogEvent()` → `procesaMarcacionInternal()` → `updateLogEvent()`
+- Mantiene arquitectura de event sourcing intacta
+
+**Uso**:
+```javascript
+// Frontend: Modal de ubicación
+google.script.run
+  .withSuccessHandler(...)
+  .marcarEntradaAutomatica(email, 'Oficina Central');
+```
+
+---
+
+#### 2. obtenerMarcacionesHoy(email) - MODIFICADA
+
+**Ubicación Modificación**: `Codigo.gs` líneas ~1476-1500
+
+**Cambio**: Agrega campo `ubicacion` al objeto de retorno
+
+**Antes (v1.3.1)**:
+```javascript
+return {
+  entrada: entrada,
+  salidaComer: salidaComer,
+  regresoComer: regresoComer,
+  salida: salida,
+  requiereUbicacion: false
+};
+```
+
+**Después (v1.3.2 - TEMPORAL HR)**:
+```javascript
+// TEMPORAL HR: Obtener ubicación de columna C (índice 2)
+const UBICACION_IDX = 2; // Columna C
+const ubicacion = row[UBICACION_IDX] || CONFIG.DEFAULT_LOCATION;
+
+return {
+  entrada: entrada,
+  salidaComer: salidaComer,
+  regresoComer: regresoComer,
+  salida: salida,
+  ubicacion: ubicacion, // ← NUEVO CAMPO
+  requiereUbicacion: false
+};
+```
+
+**Propósito**: Permitir al frontend leer la ubicación y condicionar botones
+
+**Dato Retornado**: Valor de columna C (Lugar de Marcaje) de la hoja Marcacion
+
+---
+
+#### 3. applySheetData(data) - MODIFICADA (Frontend)
+
+**Ubicación**: `Index.html` líneas ~579-595
+
+**Cambio**: Lógica condicional en Paso 3 (después de Regreso de Comer)
+
+**Antes (v1.3.1)**:
+```javascript
+} else if (!data.salida) {
+    // Paso 3: Con regreso de comer, sin salida → Habilitar solo Salida
+    updateStatusIndicator(3);
+    setButtonDisabled('entrada', true);
+    setButtonDisabled('salidaComer', true);
+    setButtonDisabled('regresoComer', true);
+    setButtonDisabled('salida', false); // ← Siempre habilita
+}
+```
+
+**Después (v1.3.2 - TEMPORAL HR)**:
+```javascript
+} else if (!data.salida) {
+    // Paso 3: Con regreso de comer, sin salida
+    updateStatusIndicator(3);
+    setButtonDisabled('entrada', true);
+    setButtonDisabled('salidaComer', true);
+    setButtonDisabled('regresoComer', true);
+    
+    // TEMPORAL HR: Verificar ubicación antes de habilitar Salida
+    if (data.ubicacion === 'Oficina Central') {
+        // NO habilitar botón Salida
+        setButtonDisabled('salida', true); // ← Permanece deshabilitado
+        showToast('⚠️ Usuarios de Oficina Central no marcan salida', 'info', 4000);
+        console.log('[TEMPORAL HR] Salida deshabilitada para Oficina Central');
+    } else {
+        // Habilitar normalmente (Home Office u otras ubicaciones)
+        setButtonDisabled('salida', false);
+    }
+}
+```
+
+**Lógica**: Lectura de `data.ubicacion` y decisión condicional
+
+---
+
+### Estructura de Datos
+
+#### Hoja Marcacion - Columna C (Lugar de Marcaje)
+
+| Valores Posibles | Comportamiento |
+|-----------------|----------------|
+| `"Oficina Central"` | Salida deshabilitada |
+| `"Home Office"` | Flujo normal completo |
+| Cualquier otro | Flujo normal completo |
+
+**Origen del valor**: 
+- Se guarda en hoja `Usuarios`, columna D (Ubicación)
+- Se lee por `writeMarcacion()` al crear fila en Marcacion
+- Se copia a columna C de la nueva fila
+
+---
+
+### Reversión de Cambios
+
+#### Identificación de Código Temporal
+
+Todo el código temporal está marcado con comentarios:
+
+**Backend** (`Codigo.gs`):
+```javascript
+// TEMPORAL HR: ...
+```
+
+**Frontend** (`Index.html`):
+```javascript
+// TEMPORAL HR: ...
+```
+
+#### Pasos de Reversión
+
+1. **Buscar comentarios**:
+   ```bash
+   grep -n "TEMPORAL HR" Codigo.gs
+   grep -n "TEMPORAL HR" Index.html
+   ```
+
+2. **Eliminar o comentar líneas marcadas**:
+   - `Codigo.gs`: Líneas ~754-827 (función completa `marcarEntradaAutomatica`)
+   - `Codigo.gs`: Líneas ~1482-1488 (campo `ubicacion` en retorno)
+   - `Index.html`: Líneas ~586-594 (lógica condicional)
+
+3. **Revertir return en obtenerMarcacionesHoy()**:
+   ```javascript
+   // Eliminar línea:
+   ubicacion: ubicacion, // TEMPORAL HR
+   ```
+
+4. **Revertir lógica en applySheetData()**:
+   ```javascript
+   // Reemplazar con:
+   setButtonDisabled('salida', false);
+   ```
+
+5. **Actualizar CHANGELOG.md**: Agregar entrada de reversión
+
+6. **Testing**: Ejecutar flujo completo de Home Office (4 marcaciones)
+
+---
+
+### Impacto en Arquitectura
+
+**✅ Mantiene Event Sourcing**:
+- `marcarEntradaAutomatica()` usa `procesarMarcacion()` existente
+- Todos los eventos se registran en hoja `Log`
+- No rompe patrón de compensating transactions
+
+**✅ Mantiene Separación de Capas**:
+- Backend maneja lógica de negocio
+- Frontend maneja UI/UX y decisiones de habilitación
+- No hay lógica de negocio en frontend (solo presentación)
+
+**✅ Fácil Reversión**:
+- Código marcado explícitamente
+- Funciones aisladas (no mezclan lógica permanente y temporal)
+- No modifica estructura de base de datos
+
+**⚠️ Consideraciones**:
+- Frontend ahora depende de campo `ubicacion` en respuesta
+- Si se revierte backend sin revertir frontend → error potencial
+- **Solución**: Revertir ambos simultáneamente
+
+---
+
+### Cronología de Decisión
+
+| Fecha | Evento |
+|-------|--------|
+| 20/01/2026 | HR solicita cambios temporales |
+| 20/01/2026 | Implementación completada (v1.3.2) |
+| ~25/01/2026 (estimado) | HR solicita reversión |
+| TBD | Reversión completada (v1.3.3) |
+
+**Documentación Relacionada**:
+- [CHANGELOG.md](CHANGELOG.md) - Versión 1.3.2 (detalle completo)
+- [INDICE.md](INDICE.md) - Referencias cruzadas (si aplicable)
+- Comentarios `// TEMPORAL HR` en código fuente
+
+---

@@ -1,5 +1,193 @@
 # 📝 BePresent - Registro de Cambios (Changelog)
 
+## Versión 1.3.2 - 20/01/2026 ⚠️ CAMBIOS TEMPORALES
+
+> [!WARNING]
+> **CAMBIOS TEMPORALES POR SOLICITUD DE HR**
+> 
+> Estos cambios son temporales y es probable que se reviertan en pocos días según solicitud de Recursos Humanos.
+> Todo el código está marcado con `// TEMPORAL HR` para fácil identificación y reversión.
+
+### 🔄 Cambios Temporales de Marcación
+
+#### **CHANGE: Oficina Central - Entrada Automática**
+
+**Descripción**: Cuando un usuario selecciona "Oficina Central" en el modal de ubicación, el sistema ahora marca la entrada automáticamente sin requerir que el usuario haga clic en el botón "Entrada".
+
+**Implementación**:
+- **Nueva función backend**: `marcarEntradaAutomatica(email, ubicacion)` en `Codigo.gs`
+  - Valida que ubicación sea "Oficina Central"
+  - Genera timestamp automáticamente
+  - Llama a `procesarMarcacion()` con acción "Entrada"
+  - Ejecuta flujo completo de Event Sourcing
+
+**Razón**: Simplificación temporal del proceso para usuarios de oficina central.
+
+**Código clave** (`Codigo.gs` líneas ~754-827):
+```javascript
+function marcarEntradaAutomatica(email, ubicacion) {
+  // TEMPORAL HR: Marca entrada automáticamente
+  // Solo para "Oficina Central"
+}
+```
+
+---
+
+#### **CHANGE: Oficina Central - Salida Deshabilitada**
+
+**Descripción**: Después de que un usuario marca "Regreso de Comer", el sistema verifica la ubicación desde donde se realizó la marcación (columna C de hoja "Marcacion"). Si la ubicación es "Oficina Central", el botón de Salida permanece **DESHABILITADO**.
+
+**Lógica**:
+- Verificación en frontend después de "Regreso de Comer"
+- Lee campo `ubicacion` del objeto retornado por `obtenerMarcacionesHoy()`
+- Si `ubicacion === 'Oficina Central'` → Botón Salida deshabilitado
+- Si `ubicacion === cualquier otro valor` → Botón Salida habilitado normalmente
+- Muestra toast informativo a usuarios de Oficina Central
+
+**Flujo completo para Oficina Central**:
+1. ✅ Login → Seleccionar "Oficina Central" → Entrada automática
+2. ✅ Salida a Comer (normal)
+3. ✅ Regreso de Comer (normal)
+4. ❌ Salida (botón deshabilitado permanentemente)
+
+**Flujo completo para Home Office** (sin cambios):
+1. ✅ Login → Seleccionar "Home Office"
+2. ✅ Entrada (manual)
+3. ✅ Salida a Comer
+4. ✅ Regreso de Comer
+5. ✅ Salida (habilitado normalmente)
+
+**Código clave** (`Index.html` líneas ~579-595):
+```javascript
+} else if (!data.salida) {
+    // TEMPORAL HR: Verificar ubicación antes de habilitar Salida
+    if (data.ubicacion === 'Oficina Central') {
+        setButtonDisabled('salida', true);
+        showToast('⚠️ Usuarios de Oficina Central no marcan salida', 'info', 4000);
+    } else {
+        setButtonDisabled('salida', false);
+    }
+}
+```
+
+---
+
+### 📝 Funciones Nuevas
+
+#### Backend (`Codigo.gs`)
+
+**1. `marcarEntradaAutomatica(email, ubicacion)`**
+- Líneas: ~754-827
+- Propósito: Marca entrada automáticamente para usuarios de Oficina Central
+- Parámetros:
+  - `email`: Correo del usuario
+  - `ubicacion`: "Oficina Central" (validación estricta)
+- Retorna: `{success, message, debugLogs}`
+- Uso: Llamado desde modal de ubicación al seleccionar "Oficina Central"
+
+**Modificaciones a funciones existentes**:
+
+**2. `obtenerMarcacionesHoy(email)` - MODIFICADA**
+- Líneas: ~1476-1500
+- Cambio: Agrega campo `ubicacion` al objeto de retorno
+- Nuevo campo: `ubicacion` - Valor de columna C (Lugar de Marcaje) de la hoja Marcacion
+- Propósito: Permitir al frontend condicionar botones según ubicación
+
+```javascript
+return {
+    entrada: entrada,
+    salidaComer: salidaComer,
+    regresoComer: regresoComer,
+    salida: salida,
+    ubicacion: ubicacion, // TEMPORAL HR: Nuevo campo
+    requiereUbicacion: false
+};
+```
+
+#### Frontend (`Index.html`)
+
+**3. `applySheetData(data)` - MODIFICADA**
+- Líneas: ~579-595
+- Cambio: Agrega verificación de `data.ubicacion` en Paso 3 (después de Regreso de Comer)
+- Lógica condicional para habilitar/deshabilitar botón Salida
+- Toast informativo para usuarios de Oficina Central
+
+---
+
+### 📊 Archivos Modificados
+
+| Archivo | Líneas Modificadas | Cambios | Impacto |
+|---------|-------------------|---------|---------|
+| **Codigo.gs** | ~754-827 (nueva función) | +74 líneas | Nueva función `marcarEntradaAutomatica()` |
+| **Codigo.gs** | ~1476-1500 | +6 líneas | Campo `ubicacion` en retorno |
+| **Index.html** | ~579-595 | +10 líneas | Lógica condicional para botón Salida |
+| **CHANGELOG.md** | 1-X | +X líneas | Esta documentación |
+
+**Total de cambios**: ~90 líneas agregadas
+
+---
+
+### 🔧 Instrucciones de Reversión
+
+Cuando HR solicite revertir estos cambios temporales:
+
+**Método 1: Búsqueda por comentarios**
+1. Abrir `Codigo.gs`
+2. Buscar todos los comentarios que contengan `// TEMPORAL HR`
+3. Eliminar o comentar esas líneas de código
+4. Abrir `Index.html`
+5. Bus car todos los comentarios que contengan `// TEMPORAL HR`
+6. Eliminar o comentar esas líneas de código
+
+**Método 2: Git (recomendado)**
+```bash
+# Ver commits con cambios temporales
+git log --oneline --grep="TEMPORAL HR"
+
+# Revertir commit específico
+git revert [commit-hash]
+```
+
+**Verificación post-reversión**:
+1. Ejecutar Test 3 del plan de implementación (flujo Home Office completo)
+2. Confirmar que botón Salida se habilita normalmente después de "Regreso de Comer"
+3. Confirmar con HR que reversión fue exitosa
+
+**Búsqueda de código temporal**:
+```bash
+# En Codigo.gs
+grep -n "TEMPORAL HR" Codigo.gs
+
+# En Index.html
+grep -n "TEMPORAL HR" Index.html
+```
+
+---
+
+### 🧪 Pruebas Requeridas
+
+**Test 1: Flujo Oficina Central completo**
+- Verificar entrada automática al seleccionar ubicación
+- Verificar que Salida permanece deshabilitada después de "Regreso de Comer"
+- Verificar toast informativo se muestra
+
+**Test 2: Flujo Home Office sin cambios**
+- Verificar flujo de 4 marcaciones completo funciona normalmente
+- Verificar que botón Salida se habilita correctamente
+
+---
+
+### 📅 Historial de Decisión
+
+**Fecha**: 20 de enero de 2026  
+**Solicitado por**: Recursos Humanos  
+**Razón**: Simplificación temporal del proceso de marcación para usuarios de Oficina Central  
+**Probabilidad de reversión**: Alta (en pocos días)  
+**Implementado por**: Alejandro García  
+**Documentación**: Este CHANGELOG + comentarios en código
+
+---
+
 ## Versión 1.3.1 - 16/01/2026
 
 ### 🐛 Correcciones Críticas
